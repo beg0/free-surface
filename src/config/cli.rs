@@ -58,7 +58,7 @@ pub enum BoundaryType {
     /// depth - h - for specific internal walls).
     ///
     /// Known as KADH in telemac.
-    None = 0,
+    Zero = 0,
 
     /// Open boundary with incident wave.
     ///
@@ -87,7 +87,7 @@ pub enum BoundaryType {
     /// Apply to h (water depth), u (x flow rate) and v (y flow rate).
     ///
     /// Known as KSORT in telemac.
-    Output = 4,
+    Free = 4,
 
     /// Prescribed value (or flowrate)
     ///
@@ -465,7 +465,7 @@ fn parse_boundary_type(
             value: token.text.into(),
         })
         .with_textloc(error_pos);
-        BoundaryType::None
+        BoundaryType::Free
     })
 }
 #[cfg(test)]
