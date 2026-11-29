@@ -45,6 +45,14 @@ pub enum CliParseDiagnostic {
         name: String,
         value: String,
     },
+    UnalignedLocalIndex {
+        got: usize,
+        expected: usize,
+    },
+    UVPrescriptionDiscrepancy {
+        u_boundary_type: usize,
+        v_boundary_type: usize,
+    },
 }
 
 /// What to prescribe at mesh boundaries
@@ -328,7 +336,15 @@ fn parse_from_content_and_textloc(
 
     for (idx, raw) in input.lines().enumerate() {
         let line_pos = top_pos.clone_with_line(idx + 1);
-        if let Some(record) = parse_line(raw, &line_pos, &mut diag) {
+        if let Some((record, tokens)) = parse_line(raw, &line_pos, &mut diag) {
+            if record.color != (records.len() + 1) {
+                let loc = line_pos.clone_with_col(tokens[12].start + 1);
+                diag.warning(CliParseDiagnostic::UnalignedLocalIndex {
+                    got: record.color,
+                    expected: records.len() + 1,
+                })
+                .with_textloc(loc);
+            }
             records.push(record);
         }
     }
@@ -376,7 +392,11 @@ fn tokenize(line: &str) -> Vec<Token<'_>> {
 }
 
 /// Parses one line. Returns `Ok(None)` for blank and comment-only lines.
-fn parse_line(raw: &str, pos: &TextLoc, diag: &mut Diagnostics) -> Option<BoundaryCondition> {
+fn parse_line<'a>(
+    raw: &'a str,
+    pos: &TextLoc,
+    diag: &mut Diagnostics,
+) -> Option<(BoundaryCondition, Vec<Token<'a>>)> {
     // Everything from the first '#' or '/' is a comment.
     let content_end = raw.find(['#', '/']).unwrap_or(raw.len());
     let content = &raw[..content_end];
@@ -410,21 +430,37 @@ fn parse_line(raw: &str, pos: &TextLoc, diag: &mut Diagnostics) -> Option<Bounda
     }
 
     let t = &tokens;
-    Some(BoundaryCondition {
-        h_boundary_type: parse_boundary_type(&t[0], "LIHBOR", pos, diag),
-        u_boundary_type: parse_boundary_type(&t[1], "LIUBOR", pos, diag),
-        v_boundary_type: parse_boundary_type(&t[2], "LIVBOR", pos, diag),
+
+    let h_boundary_type = parse_boundary_type(&t[0], "LIHBOR", pos, diag);
+    let u_boundary_type = parse_boundary_type(&t[1], "LIUBOR", pos, diag);
+    let v_boundary_type = parse_boundary_type(&t[2], "LIVBOR", pos, diag);
+    let tracer_boundary_type = parse_boundary_type(&t[7], "LITBOR", pos, diag);
+
+    if u_boundary_type != v_boundary_type {
+        diag.warning(CliParseDiagnostic::UVPrescriptionDiscrepancy {
+            u_boundary_type: u_boundary_type.clone() as usize,
+            v_boundary_type: v_boundary_type.clone() as usize,
+        })
+        .with_textloc(pos.clone());
+    }
+
+    let bc = BoundaryCondition {
+        h_boundary_type,
+        u_boundary_type,
+        v_boundary_type,
         h_prescription: parse_value(&t[3], "HBOR", pos, diag),
         u_prescription: parse_value(&t[4], "UBOR", pos, diag),
         v_prescription: parse_value(&t[5], "VBOR", pos, diag),
         friction_coefficient: parse_value(&t[6], "AUBOR", pos, diag),
-        tracer_boundary_type: parse_boundary_type(&t[7], "LITBOR", pos, diag),
+        tracer_boundary_type,
         tracer_prescription: parse_value(&t[8], "TBOR", pos, diag),
         at_prescription: parse_value(&t[9], "ATBOR", pos, diag),
         bt_prescription: parse_value(&t[10], "BTBOR", pos, diag),
         vertice_idx: parse_value(&t[11], "N", pos, diag),
         color: parse_value(&t[12], "NBOR", pos, diag),
-    })
+    };
+
+    Some((bc, tokens))
 }
 
 /// Parses a plain value (`f64`, `u32`, `isize`, ...) from a token.
@@ -569,7 +605,7 @@ mod tests {
 
     #[test]
     fn line_number_counts_skipped_lines() {
-        let input = format!("# comment\n\n{VALID_LINE}\n2 2 2 x 0 0 0 2 0 0 0 1 1\n");
+        let input = format!("# comment\n\n{VALID_LINE}\n2 2 2 x 0 0 0 2 0 0 0 1 2\n");
         let diag = BoundariesConditions::parse(input.as_str()).unwrap_err();
         let all_diags = diag.all();
         assert_eq!(all_diags.len(), 1);
@@ -641,7 +677,7 @@ mod tests {
     #[test]
     fn reports_invalid_boundary_type() {
         // 999 is assumed not to be a valid BoundaryType code.
-        let input = "2 2 999 1.5 0.0 0.0 0.025 2 0.0 0.0 0.0 10 1\n";
+        let input = "2 4 999 1.5 0.0 0.0 0.025 2 0.0 0.0 0.0 10 1\n";
         let diag = BoundariesConditions::parse(input).unwrap_err();
         let all_diags = diag.all();
         assert_eq!(all_diags.len(), 1);
@@ -683,14 +719,78 @@ mod tests {
         let input = "2 2 2 1.5 0.0 0.0 0.025 2 0.0 0.0 0.0 10 -1\n";
         let diag = BoundariesConditions::parse(input).unwrap_err();
         let all_diags = diag.all();
-        assert_eq!(all_diags.len(), 1);
+        assert_eq!(all_diags.len(), 2);
+
+        // Message is CliParseDiagnostic::ValueParsingError
+
         let diag0 = &all_diags[0];
+
+        // NBOR is the last character
+        let expected_start = input.len() - 2;
 
         assert_eq!(
             diag0.loc,
-            DiagnosticLocation::TextLoc(TextLoc::default().clone_with_line_col(1, 42))
+            DiagnosticLocation::TextLoc(TextLoc::default().clone_with_line_col(1, expected_start))
         );
         assert!(diag0.message.contains("NBOR"));
+        assert!(diag0.message.contains("-1"));
+
+        // Message is CliParseDiagnostic::UnalignedLocalIndex
+        let diag1 = &all_diags[1];
+
+        assert_eq!(
+            diag1.loc,
+            DiagnosticLocation::TextLoc(TextLoc::default().clone_with_line_col(1, expected_start))
+        );
+        assert!(diag1.message.contains("0"));
+    }
+
+    #[test]
+    fn warn_if_color_not_aligned_with_line_idx() {
+        let input = format!("{VALID_LINE}\n{VALID_LINE}\n");
+        let (bc, diag) = BoundariesConditions::parse_best_effort(&input);
+
+        assert_eq!(bc.len(), 2);
+
+        let all_diags = diag.all();
+        assert_eq!(all_diags.len(), 1);
+        let diag0 = &all_diags[0];
+
+        assert_eq!(diag0.severity, Severity::Warning);
+
+        // NBOR is the last character
+        let expected_start = VALID_LINE.len();
+        assert_eq!(
+            diag0.loc,
+            DiagnosticLocation::TextLoc(TextLoc::default().clone_with_line_col(2, expected_start))
+        );
+
+        assert!(diag0.message.contains("NBOR"), "message: {}", diag0.message);
+    }
+
+    #[test]
+    fn warn_if_liubor_ne_livbor() {
+        let input = "4 5 6 1.5 0.0 0.0 0.025 2 0.0 0.0 0.0 10 1\n";
+        let (bc, diag) = BoundariesConditions::parse_best_effort(input);
+
+        assert_eq!(bc.len(), 1);
+
+        let all_diags = diag.all();
+        assert_eq!(all_diags.len(), 1);
+        let diag0 = &all_diags[0];
+
+        assert_eq!(diag0.severity, Severity::Warning);
+
+        assert_eq!(
+            diag0.loc,
+            DiagnosticLocation::TextLoc(TextLoc::default().clone_with_line_col(1, 0))
+        );
+
+        assert!(
+            diag0.message.contains("'5'") && diag0.message.contains("'6'"),
+            "message: {}",
+            diag0.message
+        );
     }
 
     #[test]
