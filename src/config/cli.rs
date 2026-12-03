@@ -387,7 +387,7 @@ fn parse_line(raw: &str, pos: &TextLoc, diag: &mut Diagnostics) -> Option<Bounda
 
     if tokens.len() < FIELD_COUNT {
         let last = tokens[tokens.len() - 1];
-        let last_token_pos = pos.clone_with_line_offset_col(0, last.end + 1);
+        let last_token_pos = pos.clone_with_col(last.end + 1);
 
         diag.error(CliParseDiagnostic::MissingFields {
             expected: FIELD_COUNT,
@@ -400,7 +400,7 @@ fn parse_line(raw: &str, pos: &TextLoc, diag: &mut Diagnostics) -> Option<Bounda
     if tokens.len() > FIELD_COUNT {
         let extra_start = tokens[FIELD_COUNT].start;
         //let extra_end = tokens[tokens.len() - 1].end;
-        let extra_tokens_pos = pos.clone_with_line_offset_col(0, extra_start + 1);
+        let extra_tokens_pos = pos.clone_with_col(extra_start + 1);
         diag.warning(CliParseDiagnostic::ExtraFields {
             expected: FIELD_COUNT,
             got: tokens.len(),
@@ -435,7 +435,7 @@ where
     match token.text.parse::<T>() {
         Ok(value) => value,
         Err(e) => {
-            let error_pos = pos.clone_with_line_offset_col(0, token.start + 1);
+            let error_pos = pos.clone_with_col(token.start + 1);
             let error_msg = format!("{}", e);
             diag.error(CliParseDiagnostic::ValueParsingError {
                 name: name.into(),
@@ -458,7 +458,7 @@ fn parse_boundary_type(
     let code: usize = parse_value(token, name, pos, diag);
 
     BoundaryType::from_repr(code).unwrap_or_else(|| {
-        let error_pos = pos.clone_with_line_offset_col(0, token.start + 1);
+        let error_pos = pos.clone_with_col(token.start + 1);
         diag.error(CliParseDiagnostic::BoundaryTypeParsingError {
             name: name.into(),
             value: token.text.into(),

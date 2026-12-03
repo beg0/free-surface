@@ -17,7 +17,7 @@ fn paths(v: &[&str]) -> Vec<PathBuf> {
 
 fn to_token(v: &str) -> TokenInfo {
     let start_pos = TextLoc::from((FILENAME, 5));
-    let end_pos = start_pos.clone_with_line_offset_col(0, v.len());
+    let end_pos = start_pos.clone_with_col(v.len());
     TokenInfo {
         token: v.to_owned(),
         start_pos,
@@ -31,7 +31,7 @@ fn to_tokens(values: &[&str]) -> Vec<TokenInfo> {
         .iter()
         .map(|v| {
             let start_pos = TextLoc::from((FILENAME, last_col + 5));
-            let end_pos = start_pos.clone_with_line_offset_col(0, v.len());
+            let end_pos = start_pos.clone_with_col(v.len());
             last_col = end_pos.column();
             TokenInfo {
                 token: (*v).to_owned(),

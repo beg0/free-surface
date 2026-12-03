@@ -138,6 +138,17 @@ impl TextLoc {
         }
     }
 
+    /// Clone this [TextLoc] and set the column number
+    #[allow(dead_code)]
+    #[must_use]
+    pub fn clone_with_col(&self, column: usize) -> TextLoc {
+        TextLoc {
+            filename: Arc::clone(&self.filename),
+            line: self.line,
+            column,
+        }
+    }
+
     /// Get the filename associated with this position
     #[allow(dead_code)]
     #[must_use]

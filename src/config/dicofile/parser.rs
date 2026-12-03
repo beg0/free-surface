@@ -631,13 +631,12 @@ fn parse_choice_help(option_and_help: TokenInfo) -> (TokenInfo, String) {
         // Compute new token for the name
         // Assume it starts and end at the same line.
         let new_value = untrimmed_value.trim().to_owned();
-        let new_start_pos = option_and_help.start_pos.clone_with_line_offset_col(
-            0,
-            option_and_help.start_pos.column() + first_non_whitespace,
-        );
+        let new_start_pos = option_and_help
+            .start_pos
+            .clone_with_col(option_and_help.start_pos.column() + first_non_whitespace);
         let new_end_pos = option_and_help
             .start_pos
-            .clone_with_line_offset_col(0, option_and_help.start_pos.column() + new_value.len());
+            .clone_with_col(option_and_help.start_pos.column() + new_value.len());
 
         let option_token = TokenInfo {
             token: new_value,
