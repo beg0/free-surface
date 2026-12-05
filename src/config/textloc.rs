@@ -66,10 +66,7 @@ pub struct TextLoc {
 
 impl<P: AsRef<Path>> From<(P, usize)> for TextLoc {
     fn from((filename, line): (P, usize)) -> Self {
-        Self {
-            filename: Arc::new(PathBuf::from(filename.as_ref())),
-            pos: CursorPos { line, column: 0 },
-        }
+        Self::from((filename, line, 0))
     }
 }
 
@@ -127,10 +124,7 @@ impl TextLoc {
     #[allow(dead_code)]
     #[must_use]
     pub fn clone_with_line(&self, line: usize) -> TextLoc {
-        TextLoc {
-            filename: Arc::clone(&self.filename),
-            pos: CursorPos { line, column: 0 },
-        }
+        self.clone_with_line_col(line, 0)
     }
 
     /// Clone this [TextLoc] and modify the line number
@@ -146,39 +140,21 @@ impl TextLoc {
     #[allow(dead_code)]
     #[must_use]
     pub fn clone_with_line_offset(&self, line_offset: usize) -> TextLoc {
-        TextLoc {
-            filename: Arc::clone(&self.filename),
-            pos: CursorPos {
-                line: self.line() + line_offset,
-                column: 0,
-            },
-        }
+        self.clone_with_line_offset_col(line_offset, 0)
     }
 
     /// Clone this [TextLoc] and add an offset to the line number
     #[allow(dead_code)]
     #[must_use]
     pub fn clone_with_line_offset_col(&self, line_offset: usize, column: usize) -> TextLoc {
-        TextLoc {
-            filename: Arc::clone(&self.filename),
-            pos: CursorPos {
-                line: self.line() + line_offset,
-                column,
-            },
-        }
+        self.clone_with_line_col(self.line() + line_offset, column)
     }
 
     /// Clone this [TextLoc] and set the column number
     #[allow(dead_code)]
     #[must_use]
     pub fn clone_with_col(&self, column: usize) -> TextLoc {
-        TextLoc {
-            filename: Arc::clone(&self.filename),
-            pos: CursorPos {
-                line: self.line(),
-                column,
-            },
-        }
+        self.clone_with_line_col(self.line(), column)
     }
 
     /// Get the filename associated with this position
