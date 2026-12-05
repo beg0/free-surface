@@ -13,17 +13,52 @@ use serde::ser::SerializeStruct;
 
 pub const UNKNOWN_FILE: &str = "<unknown>";
 
+/// A line and column position in a text file.
+/// Line numbers start at 1. A column of 0 means no specific column is set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub struct CursorPos {
+    line: usize,
+    column: usize,
+}
+
+impl CursorPos {
+    #[must_use]
+    pub fn new(line: usize, column: usize) -> Self {
+        Self { line, column }
+    }
+
+    /// Line number, starting at 1
+    #[must_use]
+    pub fn line(&self) -> usize {
+        self.line
+    }
+
+    /// Column number, starting at 1. 0 if not set
+    #[must_use]
+    pub fn column(&self) -> usize {
+        self.column
+    }
+}
+
+// fmt::Display
+impl fmt::Display for CursorPos {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.column == 0 {
+            write!(f, "{}", self.line)
+        } else {
+            write!(f, "{}:{}", self.line, self.column)
+        }
+    }
+}
+
 /// A localisation in a text file
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct TextLoc {
     /// Filename if any, an empty string otherwise
     filename: Arc<PathBuf>,
 
-    /// Line number in the file, starting to 1
-    line: usize,
-
-    /// Column number in the line, starting to 1. 0 if not set
-    column: usize,
+    /// Position in the file
+    pos: CursorPos,
 }
 
 // Impl From with filename
@@ -33,8 +68,7 @@ impl<P: AsRef<Path>> From<(P, usize)> for TextLoc {
     fn from((filename, line): (P, usize)) -> Self {
         Self {
             filename: Arc::new(PathBuf::from(filename.as_ref())),
-            line,
-            column: 0,
+            pos: CursorPos { line, column: 0 },
         }
     }
 }
@@ -43,8 +77,7 @@ impl<P: AsRef<Path>> From<(P, usize, usize)> for TextLoc {
     fn from((filename, line, column): (P, usize, usize)) -> Self {
         Self {
             filename: Arc::new(PathBuf::from(filename.as_ref())),
-            line,
-            column,
+            pos: CursorPos { line, column },
         }
     }
 }
@@ -56,8 +89,7 @@ impl From<usize> for TextLoc {
     fn from(line: usize) -> Self {
         Self {
             filename: Arc::new(PathBuf::new()),
-            line,
-            column: 0,
+            pos: CursorPos { line, column: 0 },
         }
     }
 }
@@ -73,11 +105,7 @@ impl fmt::Display for TextLoc {
             format!("{}", native_filename.display())
         };
 
-        if self.column == 0 {
-            write!(f, "{}:{}", filename, self.line)
-        } else {
-            write!(f, "{}:{}:{}", filename, self.line, self.column)
-        }
+        write!(f, "{}:{}", filename, self.pos)
     }
 }
 
@@ -88,8 +116,8 @@ impl serde::Serialize for TextLoc {
     {
         let mut s = serializer.serialize_struct("TextLoc", 3)?;
         s.serialize_field("filename", self.filename())?;
-        s.serialize_field("line", &self.line)?;
-        s.serialize_field("column", &self.column)?;
+        s.serialize_field("line", &self.pos.line)?;
+        s.serialize_field("column", &self.pos.column)?;
         s.end()
     }
 }
@@ -101,8 +129,7 @@ impl TextLoc {
     pub fn clone_with_line(&self, line: usize) -> TextLoc {
         TextLoc {
             filename: Arc::clone(&self.filename),
-            line,
-            column: 0,
+            pos: CursorPos { line, column: 0 },
         }
     }
 
@@ -112,8 +139,7 @@ impl TextLoc {
     pub fn clone_with_line_col(&self, line: usize, column: usize) -> TextLoc {
         TextLoc {
             filename: Arc::clone(&self.filename),
-            line,
-            column,
+            pos: CursorPos { line, column },
         }
     }
     /// Clone this [TextLoc] and add an offset to the line number
@@ -122,8 +148,10 @@ impl TextLoc {
     pub fn clone_with_line_offset(&self, line_offset: usize) -> TextLoc {
         TextLoc {
             filename: Arc::clone(&self.filename),
-            line: self.line + line_offset,
-            column: 0,
+            pos: CursorPos {
+                line: self.line() + line_offset,
+                column: 0,
+            },
         }
     }
 
@@ -133,8 +161,10 @@ impl TextLoc {
     pub fn clone_with_line_offset_col(&self, line_offset: usize, column: usize) -> TextLoc {
         TextLoc {
             filename: Arc::clone(&self.filename),
-            line: self.line + line_offset,
-            column,
+            pos: CursorPos {
+                line: self.line() + line_offset,
+                column,
+            },
         }
     }
 
@@ -144,8 +174,10 @@ impl TextLoc {
     pub fn clone_with_col(&self, column: usize) -> TextLoc {
         TextLoc {
             filename: Arc::clone(&self.filename),
-            line: self.line,
-            column,
+            pos: CursorPos {
+                line: self.line(),
+                column,
+            },
         }
     }
 
@@ -162,7 +194,7 @@ impl TextLoc {
     #[allow(dead_code)]
     #[must_use]
     pub fn line(&self) -> usize {
-        self.line
+        self.pos.line
     }
 
     /// Get the column in the line associated with this position
@@ -171,6 +203,6 @@ impl TextLoc {
     #[allow(dead_code)]
     #[must_use]
     pub fn column(&self) -> usize {
-        self.column
+        self.pos.column
     }
 }
