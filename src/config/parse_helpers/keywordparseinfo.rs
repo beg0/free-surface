@@ -1,6 +1,6 @@
 //! # Keyword content and location
+use crate::aui::diagnostic::textlocalisation::TextLoc;
 use crate::config::configvalue::DicoType;
-use crate::config::textloc::TextLoc;
 
 /// A token in a config file, with it's location
 #[derive(Debug, Clone, PartialEq)]

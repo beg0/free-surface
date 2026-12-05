@@ -107,7 +107,7 @@ impl<W: Write> TerminalDiagnosticsRenderer<W> {
 mod tests {
     use super::*;
     use crate::aui::diagnostic::collector::Diagnostics;
-    use crate::config::textloc::TextLoc;
+    use crate::aui::diagnostic::textlocalisation::TextLoc;
 
     const FILE_WITH_ERROR: &str = "corrupted_file.txt";
     const ERROR_LINE: usize = 666;

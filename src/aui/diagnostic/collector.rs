@@ -4,7 +4,7 @@
 use fluent_message::FluentMessage;
 use std::fmt;
 
-use crate::config::textloc::TextLoc;
+use crate::aui::diagnostic::textlocalisation::TextLoc;
 
 /// Diagnostic severity
 #[derive(Clone, PartialEq, Debug)]
@@ -162,7 +162,7 @@ impl Diagnostics {
     ///
     /// # Examples
     /// ```
-    /// use free_surface::config::textloc::TextLoc;
+    /// use free_surface::aui::diagnostic::textlocalisation::TextLoc;
     /// use free_surface::aui::diagnostic::collector::Diagnostics;
     /// use fluent_message::FluentMessage;
     ///

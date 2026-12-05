@@ -14,7 +14,7 @@ use std::{fmt, str::FromStr};
 use strum::FromRepr;
 
 use crate::aui::diagnostic::collector::Diagnostics;
-use crate::config::textloc::TextLoc;
+use crate::aui::diagnostic::textlocalisation::TextLoc;
 
 /// Number of whitespace-separated columns expected on each data line.
 ///

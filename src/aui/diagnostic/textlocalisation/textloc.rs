@@ -133,7 +133,7 @@ impl TextLoc {
     pub fn clone_with_line_col(&self, line: usize, column: usize) -> TextLoc {
         TextLoc {
             filename: Arc::clone(&self.filename),
-            pos: CursorPos { line, column },
+            pos: CursorPos::new(line, column),
         }
     }
     /// Clone this [TextLoc] and add an offset to the line number
@@ -170,7 +170,7 @@ impl TextLoc {
     #[allow(dead_code)]
     #[must_use]
     pub fn line(&self) -> usize {
-        self.pos.line
+        self.pos.line()
     }
 
     /// Get the column in the line associated with this position
@@ -179,6 +179,6 @@ impl TextLoc {
     #[allow(dead_code)]
     #[must_use]
     pub fn column(&self) -> usize {
-        self.pos.column
+        self.pos.column()
     }
 }

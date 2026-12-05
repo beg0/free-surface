@@ -33,8 +33,8 @@ use fluent_message::FluentMessage;
 use std::iter::Iterator;
 
 use crate::aui::diagnostic::collector::Diagnostics;
+use crate::aui::diagnostic::textlocalisation::TextLoc;
 
-use super::super::textloc::TextLoc;
 use super::locatedchars;
 use super::unquote_single;
 

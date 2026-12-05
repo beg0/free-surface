@@ -3,7 +3,7 @@ use std::assert_matches;
 
 use super::super::{DamoclesCommandStatus, DamoclesParser, KeywordParseInfo, TokenInfo};
 use crate::aui::diagnostic::collector::{Diagnostics, Severity};
-use crate::config::textloc::TextLoc;
+use crate::aui::diagnostic::textlocalisation::TextLoc;
 
 //-------------------
 // parse_fields

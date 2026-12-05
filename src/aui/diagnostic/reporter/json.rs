@@ -77,7 +77,7 @@ impl<W: Write> JsonDiagnosticsRenderer<W> {
 mod tests {
     use super::*;
     use crate::aui::diagnostic::collector::Diagnostics;
-    use crate::config::textloc::TextLoc;
+    use crate::aui::diagnostic::textlocalisation::TextLoc;
     use serde_json::json;
 
     const FILE_WITH_ERROR: &str = "corrupted_file.txt";

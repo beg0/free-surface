@@ -27,7 +27,7 @@ pub enum DiagnosticsRendererOptions {
 ///
 /// # Example
 /// ```
-/// use free_surface::config::textloc::TextLoc;
+/// use free_surface::aui::diagnostic::textlocalisation::TextLoc;
 /// use free_surface::aui::diagnostic::collector::Diagnostics;
 /// use free_surface::aui::diagnostic::reporter::{DiagnosticsRendererOptions, create_diagnostic_renderer};
 /// use clap::ColorChoice;
@@ -65,7 +65,7 @@ where
 mod tests {
     use super::*;
     use crate::aui::diagnostic::collector::Diagnostics;
-    use crate::config::textloc::TextLoc;
+    use crate::aui::diagnostic::textlocalisation::TextLoc;
     use serde_json::json;
 
     const BUGGY_FILE: &str = "corrupted_file.txt";

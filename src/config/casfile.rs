@@ -15,7 +15,7 @@ use super::dicofile;
 use super::parse_helpers::{
     DamoclesCommandStatus, DamoclesError, DamoclesParser, KeywordParseInfo, TokenInfo,
 };
-use super::textloc::TextLoc;
+use crate::aui::diagnostic::textlocalisation::TextLoc;
 
 use crate::aui::diagnostic::collector::Diagnostics;
 

@@ -10,8 +10,8 @@ use super::super::parse_helpers::unquote_single;
 use super::super::parse_helpers::{
     DamoclesCommandStatus, DamoclesError, DamoclesParser, KeywordParseInfo, TokenInfo,
 };
-use super::super::textloc::TextLoc;
 use crate::aui::diagnostic::collector::Diagnostics;
+use crate::aui::diagnostic::textlocalisation::TextLoc;
 
 use super::dicokeyword::{ChoiceOptionHelp, DicoKeyword, GuiControl, KeywordTextDescription};
 use super::{normalize_keyword_name, Dico, DicoInner, LOCALES};
