@@ -3,5 +3,6 @@ casfile
 dicofile
 dicokeyword
 iface
+localises
 nargs
 subdirs

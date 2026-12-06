@@ -1,4 +1,4 @@
-use crate::aui::diagnostic::textlocalisation::TextLoc;
+use crate::aui::diagnostic::textlocalisation::{TextLoc, TextLocalisation};
 
 use super::*;
 use std::path::PathBuf;

@@ -11,7 +11,7 @@ use super::super::parse_helpers::{
     DamoclesCommandStatus, DamoclesError, DamoclesParser, KeywordParseInfo, TokenInfo,
 };
 use crate::aui::diagnostic::collector::Diagnostics;
-use crate::aui::diagnostic::textlocalisation::TextLoc;
+use crate::aui::diagnostic::textlocalisation::{TextLoc, TextLocalisation};
 
 use super::dicokeyword::{ChoiceOptionHelp, DicoKeyword, GuiControl, KeywordTextDescription};
 use super::{normalize_keyword_name, Dico, DicoInner, LOCALES};

@@ -12,6 +12,7 @@ use std::sync::Arc;
 use serde::ser::SerializeStruct;
 
 use super::CursorPos;
+use super::TextLocalisation;
 
 pub const UNKNOWN_FILE: &str = "<unknown>";
 
@@ -83,66 +84,23 @@ impl serde::Serialize for TextLoc {
     }
 }
 
-impl TextLoc {
-    /// Clone this TextLoc and modify the line number
-    #[allow(dead_code)]
-    #[must_use]
-    pub fn clone_with_line(&self, line: usize) -> TextLoc {
-        self.clone_with_line_col(line, 0)
+impl TextLocalisation for TextLoc {
+    fn filename_arc(&self) -> &Arc<PathBuf> {
+        &self.filename
     }
 
-    /// Clone this [TextLoc] and modify the line number
-    #[allow(dead_code)]
-    #[must_use]
-    pub fn clone_with_line_col(&self, line: usize, column: usize) -> TextLoc {
+    fn start_pos(&self) -> CursorPos {
+        self.pos
+    }
+
+    fn end_pos(&self) -> CursorPos {
+        self.pos // A location ends where it starts
+    }
+
+    fn clone_with_line_col(&self, line: usize, column: usize) -> Self {
         TextLoc {
             filename: Arc::clone(&self.filename),
             pos: CursorPos::new(line, column),
         }
-    }
-    /// Clone this [TextLoc] and add an offset to the line number
-    #[allow(dead_code)]
-    #[must_use]
-    pub fn clone_with_line_offset(&self, line_offset: usize) -> TextLoc {
-        self.clone_with_line_offset_col(line_offset, 0)
-    }
-
-    /// Clone this [TextLoc] and add an offset to the line number
-    #[allow(dead_code)]
-    #[must_use]
-    pub fn clone_with_line_offset_col(&self, line_offset: usize, column: usize) -> TextLoc {
-        self.clone_with_line_col(self.line() + line_offset, column)
-    }
-
-    /// Clone this [TextLoc] and set the column number
-    #[allow(dead_code)]
-    #[must_use]
-    pub fn clone_with_col(&self, column: usize) -> TextLoc {
-        self.clone_with_line_col(self.line(), column)
-    }
-
-    /// Get the filename associated with this position
-    #[allow(dead_code)]
-    #[must_use]
-    pub fn filename(&self) -> &PathBuf {
-        #[allow(clippy::explicit_auto_deref)]
-        &*self.filename
-    }
-
-    /// Get the line number associated with this position
-    /// Line numbers starts at 1. a 0 means anywhere in the file
-    #[allow(dead_code)]
-    #[must_use]
-    pub fn line(&self) -> usize {
-        self.pos.line()
-    }
-
-    /// Get the column in the line associated with this position
-    /// 0 means no specific column is specified. It can be the full line or anywhere
-    /// on the line.
-    #[allow(dead_code)]
-    #[must_use]
-    pub fn column(&self) -> usize {
-        self.pos.column()
     }
 }
