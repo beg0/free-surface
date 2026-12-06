@@ -11,45 +11,9 @@ use std::sync::Arc;
 
 use serde::ser::SerializeStruct;
 
+use super::CursorPos;
+
 pub const UNKNOWN_FILE: &str = "<unknown>";
-
-/// A line and column position in a text file.
-/// Line numbers start at 1. A column of 0 means no specific column is set.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
-pub struct CursorPos {
-    line: usize,
-    column: usize,
-}
-
-impl CursorPos {
-    #[must_use]
-    pub fn new(line: usize, column: usize) -> Self {
-        Self { line, column }
-    }
-
-    /// Line number, starting at 1
-    #[must_use]
-    pub fn line(&self) -> usize {
-        self.line
-    }
-
-    /// Column number, starting at 1. 0 if not set
-    #[must_use]
-    pub fn column(&self) -> usize {
-        self.column
-    }
-}
-
-// fmt::Display
-impl fmt::Display for CursorPos {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.column == 0 {
-            write!(f, "{}", self.line)
-        } else {
-            write!(f, "{}:{}", self.line, self.column)
-        }
-    }
-}
 
 /// A localisation in a text file
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -74,7 +38,7 @@ impl<P: AsRef<Path>> From<(P, usize, usize)> for TextLoc {
     fn from((filename, line, column): (P, usize, usize)) -> Self {
         Self {
             filename: Arc::new(PathBuf::from(filename.as_ref())),
-            pos: CursorPos { line, column },
+            pos: CursorPos::new(line, column),
         }
     }
 }
@@ -86,7 +50,7 @@ impl From<usize> for TextLoc {
     fn from(line: usize) -> Self {
         Self {
             filename: Arc::new(PathBuf::new()),
-            pos: CursorPos { line, column: 0 },
+            pos: CursorPos::new(line, 0),
         }
     }
 }
@@ -113,8 +77,8 @@ impl serde::Serialize for TextLoc {
     {
         let mut s = serializer.serialize_struct("TextLoc", 3)?;
         s.serialize_field("filename", self.filename())?;
-        s.serialize_field("line", &self.pos.line)?;
-        s.serialize_field("column", &self.pos.column)?;
+        s.serialize_field("line", &self.pos.line())?;
+        s.serialize_field("column", &self.pos.column())?;
         s.end()
     }
 }
