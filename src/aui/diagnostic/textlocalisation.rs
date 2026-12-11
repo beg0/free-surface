@@ -4,9 +4,11 @@ use std::sync::Arc;
 
 mod cursorpos;
 mod textloc;
+mod textspan;
 
 pub use cursorpos::CursorPos;
 pub use textloc::TextLoc;
+pub use textspan::TextSpan;
 
 pub const UNKNOWN_FILE: &str = "<unknown>";
 

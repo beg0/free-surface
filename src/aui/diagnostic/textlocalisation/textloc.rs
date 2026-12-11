@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use serde::ser::SerializeStruct;
 
-use super::{CursorPos, TextLocalisation, UNKNOWN_FILE};
+use super::{CursorPos, TextLocalisation, TextSpan, UNKNOWN_FILE};
 
 /// A localisation in a text file
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -21,6 +21,16 @@ pub struct TextLoc {
 
     /// Position in the file
     pos: CursorPos,
+}
+
+/// Keeps only the start position. The end position is discarded.
+impl From<TextSpan> for TextLoc {
+    fn from(span: TextSpan) -> Self {
+        Self {
+            filename: Arc::clone(span.filename_arc()),
+            pos: span.start_pos(),
+        }
+    }
 }
 
 // Impl From with filename
@@ -38,6 +48,12 @@ impl<P: AsRef<Path>> From<(P, usize, usize)> for TextLoc {
             filename: Arc::new(PathBuf::from(filename.as_ref())),
             pos: CursorPos::new(line, column),
         }
+    }
+}
+
+impl From<(Arc<PathBuf>, CursorPos)> for TextLoc {
+    fn from((filename, pos): (Arc<PathBuf>, CursorPos)) -> Self {
+        Self { filename, pos }
     }
 }
 
