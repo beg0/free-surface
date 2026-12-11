@@ -679,8 +679,8 @@ mod tests {
     fn parse_choice_help_single_option() {
         let option_and_help = TokenInfo {
             token: "42".to_owned(),
-            start_pos: TextLoc::default(),
-            end_pos: TextLoc::default(),
+            start_pos: TextLoc::from(("h2g2.txt", 1, 0)),
+            end_pos: TextLoc::from(("h2g2.txt", 1, 0)),
         };
 
         let (ti, help) = parse_choice_help(option_and_help);
@@ -693,8 +693,8 @@ mod tests {
     fn parse_choice_help_equal_sign() {
         let option_and_help = TokenInfo {
             token: "  42 = \"answer to universe, life and everything\"".to_owned(),
-            start_pos: TextLoc::default(),
-            end_pos: TextLoc::default(),
+            start_pos: TextLoc::from(("h2g2.txt", 1, 0)),
+            end_pos: TextLoc::from(("h2g2.txt", 1, 0)),
         };
 
         let (ti, help) = parse_choice_help(option_and_help);
@@ -707,8 +707,8 @@ mod tests {
     fn parse_choice_help_semicolumn_sign() {
         let option_and_help = TokenInfo {
             token: "  42 : \"answer to universe, life and everything\"".to_owned(),
-            start_pos: TextLoc::default(),
-            end_pos: TextLoc::default(),
+            start_pos: TextLoc::from(("h2g2.txt", 1, 0)),
+            end_pos: TextLoc::from(("h2g2.txt", 1, 0)),
         };
 
         let (ti, help) = parse_choice_help(option_and_help);

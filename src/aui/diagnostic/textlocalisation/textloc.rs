@@ -98,7 +98,11 @@ impl TextLocalisation for TextLoc {
     }
 
     fn clone_with_line_col(&self, line: usize, column: usize) -> Self {
-        TextLoc {
+        assert!(
+            line != 0 || column == 0,
+            "Column must be null if line is null"
+        );
+        Self {
             filename: Arc::clone(&self.filename),
             pos: CursorPos::new(line, column),
         }
