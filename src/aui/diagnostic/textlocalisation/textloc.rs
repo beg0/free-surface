@@ -11,10 +11,7 @@ use std::sync::Arc;
 
 use serde::ser::SerializeStruct;
 
-use super::CursorPos;
-use super::TextLocalisation;
-
-pub const UNKNOWN_FILE: &str = "<unknown>";
+use super::{CursorPos, TextLocalisation, UNKNOWN_FILE};
 
 /// A localisation in a text file
 #[derive(Clone, Debug, PartialEq, Default)]

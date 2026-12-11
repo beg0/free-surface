@@ -8,6 +8,8 @@ mod textloc;
 pub use cursorpos::CursorPos;
 pub use textloc::TextLoc;
 
+pub const UNKNOWN_FILE: &str = "<unknown>";
+
 /// Common API for anything that localises a position or a range in a text file.
 pub trait TextLocalisation: Sized {
     /// Shared filename
