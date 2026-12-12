@@ -107,6 +107,8 @@ impl<'a> Parser<'a> {
         };
         internal.parse_fields(input);
 
+        internal.diag.add_source(internal.filename.as_ref(), input);
+
         if internal.diag.has_errors(false) {
             Err(internal.diag)
         } else {

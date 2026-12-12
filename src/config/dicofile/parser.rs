@@ -104,6 +104,8 @@ fn parse_dico_with_textloc(input: &str, filename: Arc<PathBuf>) -> Result<Dico, 
     parser.parse_fields(input);
     parser.finalize_parsing();
 
+    parser.diag.add_source(parser.filename.as_ref(), input);
+
     if parser.diag.has_errors(false) {
         Err(parser.diag)
     } else {
