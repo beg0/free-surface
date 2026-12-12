@@ -14,7 +14,7 @@ use std::{fmt, str::FromStr};
 use strum::FromRepr;
 
 use crate::aui::diagnostic::collector::Diagnostics;
-use crate::aui::diagnostic::textlocalisation::{TextLoc, TextLocalisation};
+use crate::aui::diagnostic::textlocalisation::{TextLocalisation, TextSpan};
 
 /// Number of whitespace-separated columns expected on each data line.
 ///
@@ -193,7 +193,7 @@ impl BoundariesConditions {
     /// assert_eq!(bc.len(), 2);
     /// ```
     pub fn parse(input: &str) -> Result<Self, Diagnostics> {
-        let (ret, diag) = parse_from_content_and_textloc(input, TextLoc::default());
+        let (ret, diag) = parse_from_content_and_textloc(input, TextSpan::default());
 
         if diag.has_errors(false) {
             Err(diag)
@@ -230,7 +230,7 @@ impl BoundariesConditions {
     /// assert!(diag.has_errors(false))
     /// ```
     pub fn parse_best_effort(input: &str) -> (Self, Diagnostics) {
-        parse_from_content_and_textloc(input, TextLoc::default())
+        parse_from_content_and_textloc(input, TextSpan::default())
     }
 
     /// Parses a telemac `.cli` file from filename
@@ -274,14 +274,14 @@ impl BoundariesConditions {
     /// would match what would be returned by a successful
     /// [BoundariesConditions::parse_file]
     pub fn parse_file_best_effort<P: AsRef<Path>>(filename: P) -> (Self, Diagnostics) {
-        let file_pos = TextLoc::from(filename.as_ref());
+        let file_pos = TextSpan::from(filename.as_ref());
 
         match std::fs::read_to_string(&filename) {
             Ok(content) => parse_from_content_and_textloc(&content, file_pos),
             Err(error) => {
                 let diag = Diagnostics::from_single_error(
                     CliParseDiagnostic::ReadFileFailure { error },
-                    file_pos.clone(),
+                    file_pos.to_textloc(),
                 );
                 (Self::default(), diag)
             }
@@ -329,7 +329,7 @@ impl FromStr for BoundariesConditions {
 
 fn parse_from_content_and_textloc(
     input: &str,
-    top_pos: TextLoc,
+    top_pos: TextSpan,
 ) -> (BoundariesConditions, Diagnostics) {
     let mut records = Vec::new();
     let mut diag = Diagnostics::default();
@@ -338,12 +338,12 @@ fn parse_from_content_and_textloc(
         let line_pos = top_pos.clone_with_line(idx + 1);
         if let Some((record, tokens)) = parse_line(raw, &line_pos, &mut diag) {
             if record.color != (records.len() + 1) {
-                let loc = line_pos.clone_with_col(tokens[12].start + 1);
+                let loc = line_pos.clone_with_range(tokens[12].start + 1, tokens[12].end);
                 diag.warning(CliParseDiagnostic::UnalignedLocalIndex {
                     got: record.color,
                     expected: records.len() + 1,
                 })
-                .with_textloc(loc);
+                .with_textspan(loc);
             }
             records.push(record);
         }
@@ -394,7 +394,7 @@ fn tokenize(line: &str) -> Vec<Token<'_>> {
 /// Parses one line. Returns `Ok(None)` for blank and comment-only lines.
 fn parse_line<'a>(
     raw: &'a str,
-    pos: &TextLoc,
+    pos: &TextSpan,
     diag: &mut Diagnostics,
 ) -> Option<(BoundaryCondition, Vec<Token<'a>>)> {
     // Everything from the first '#' or '/' is a comment.
@@ -408,7 +408,7 @@ fn parse_line<'a>(
 
     if tokens.len() < FIELD_COUNT {
         let last = tokens[tokens.len() - 1];
-        let last_token_pos = pos.clone_with_col(last.end + 1);
+        let last_token_pos = pos.to_textloc().clone_with_col(last.end + 1);
 
         diag.error(CliParseDiagnostic::MissingFields {
             expected: FIELD_COUNT,
@@ -420,13 +420,13 @@ fn parse_line<'a>(
 
     if tokens.len() > FIELD_COUNT {
         let extra_start = tokens[FIELD_COUNT].start;
-        //let extra_end = tokens[tokens.len() - 1].end;
-        let extra_tokens_pos = pos.clone_with_col(extra_start + 1);
+        let extra_end = tokens[tokens.len() - 1].end;
+        let extra_tokens_pos = pos.clone_with_range(extra_start + 1, extra_end);
         diag.warning(CliParseDiagnostic::ExtraFields {
             expected: FIELD_COUNT,
             got: tokens.len(),
         })
-        .with_textloc(extra_tokens_pos);
+        .with_textspan(extra_tokens_pos);
     }
 
     let t = &tokens;
@@ -441,7 +441,7 @@ fn parse_line<'a>(
             u_boundary_type: u_boundary_type.clone() as usize,
             v_boundary_type: v_boundary_type.clone() as usize,
         })
-        .with_textloc(pos.clone());
+        .with_textloc(pos.to_textloc());
     }
 
     let bc = BoundaryCondition {
@@ -464,7 +464,7 @@ fn parse_line<'a>(
 }
 
 /// Parses a plain value (`f64`, `u32`, `isize`, ...) from a token.
-fn parse_value<T>(token: &Token<'_>, name: &str, pos: &TextLoc, diag: &mut Diagnostics) -> T
+fn parse_value<T>(token: &Token<'_>, name: &str, pos: &TextSpan, diag: &mut Diagnostics) -> T
 where
     T: Default + FromStr,
     T::Err: fmt::Display,
@@ -472,14 +472,14 @@ where
     match token.text.parse::<T>() {
         Ok(value) => value,
         Err(e) => {
-            let error_pos = pos.clone_with_col(token.start + 1);
+            let error_pos = pos.clone_with_range(token.start + 1, token.end);
             let error_msg = format!("{}", e);
             diag.error(CliParseDiagnostic::ValueParsingError {
                 name: name.into(),
                 value: token.text.into(),
                 error: error_msg,
             })
-            .with_textloc(error_pos);
+            .with_textspan(error_pos);
             T::default()
         }
     }
@@ -489,18 +489,18 @@ where
 fn parse_boundary_type(
     token: &Token<'_>,
     name: &str,
-    pos: &TextLoc,
+    pos: &TextSpan,
     diag: &mut Diagnostics,
 ) -> BoundaryType {
     let code: usize = parse_value(token, name, pos, diag);
 
     BoundaryType::from_repr(code).unwrap_or_else(|| {
-        let error_pos = pos.clone_with_col(token.start + 1);
+        let error_pos = pos.clone_with_range(token.start + 1, token.end);
         diag.error(CliParseDiagnostic::BoundaryTypeParsingError {
             name: name.into(),
             value: token.text.into(),
         })
-        .with_textloc(error_pos);
+        .with_textspan(error_pos);
         BoundaryType::Free
     })
 }
@@ -508,6 +508,7 @@ fn parse_boundary_type(
 mod tests {
     use super::*;
     use crate::aui::diagnostic::collector::{DiagnosticLocation, Severity};
+    use crate::aui::diagnostic::textlocalisation::TextLoc;
 
     /// Valid line: LIHBOR=2 LIUBOR=2 LIVBOR=2 HBOR=1.5 UBOR=0.0 VBOR=0.0
     /// AUBOR=0.025 LITBOR=2 TBOR=0.0 ATBOR=0.0 BTBOR=0.0 N=10 NBOR=1
@@ -596,7 +597,7 @@ mod tests {
         assert_eq!(diag0.severity, Severity::Error);
         assert_eq!(
             diag0.loc,
-            DiagnosticLocation::TextLoc(TextLoc::default().clone_with_line_col(1, 7))
+            DiagnosticLocation::TextSpan(TextSpan::default().clone_with_line_range(1, 7, 9))
         );
         // assert_eq!(err.start, 7);
         // assert_eq!(err.end, 9);
@@ -614,7 +615,7 @@ mod tests {
         assert_eq!(diag0.severity, Severity::Error);
         assert_eq!(
             diag0.loc,
-            DiagnosticLocation::TextLoc(TextLoc::default().clone_with_line_col(4, 7))
+            DiagnosticLocation::TextSpan(TextSpan::default().clone_with_line_col(4, 7))
         );
         // assert_eq!(err.start, 7);
         // assert_eq!(err.end, 7);
@@ -664,7 +665,11 @@ mod tests {
 
         assert_eq!(
             diag0.loc,
-            DiagnosticLocation::TextLoc(TextLoc::default().clone_with_line_col(1, expected_start))
+            DiagnosticLocation::TextSpan(TextSpan::default().clone_with_line_range(
+                1,
+                expected_start,
+                expected_start + 1
+            ))
         );
 
         assert!(
@@ -688,7 +693,7 @@ mod tests {
         // "2 2 " is 4 characters, so "999" occupies columns 5..=7.
         assert_eq!(
             diag0.loc,
-            DiagnosticLocation::TextLoc(TextLoc::default().clone_with_line_col(1, 5))
+            DiagnosticLocation::TextSpan(TextSpan::default().clone_with_line_range(1, 5, 7))
         );
         // assert_eq!(err.start, 5);
         // assert_eq!(err.end, 7);
@@ -727,10 +732,15 @@ mod tests {
 
         // NBOR is the last character
         let expected_start = input.len() - 2;
+        let expected_end = input.len() - 1;
 
         assert_eq!(
             diag0.loc,
-            DiagnosticLocation::TextLoc(TextLoc::default().clone_with_line_col(1, expected_start))
+            DiagnosticLocation::TextSpan(TextSpan::default().clone_with_line_range(
+                1,
+                expected_start,
+                expected_end
+            ))
         );
         assert!(diag0.message.contains("NBOR"));
         assert!(diag0.message.contains("-1"));
@@ -740,7 +750,11 @@ mod tests {
 
         assert_eq!(
             diag1.loc,
-            DiagnosticLocation::TextLoc(TextLoc::default().clone_with_line_col(1, expected_start))
+            DiagnosticLocation::TextSpan(TextSpan::default().clone_with_line_range(
+                1,
+                expected_start,
+                expected_end
+            ))
         );
         assert!(diag1.message.contains("0"));
     }
@@ -760,9 +774,15 @@ mod tests {
 
         // NBOR is the last character
         let expected_start = VALID_LINE.len();
+        let expected_end = VALID_LINE.len();
+
         assert_eq!(
             diag0.loc,
-            DiagnosticLocation::TextLoc(TextLoc::default().clone_with_line_col(2, expected_start))
+            DiagnosticLocation::TextSpan(TextSpan::default().clone_with_line_range(
+                2,
+                expected_start,
+                expected_end
+            ))
         );
 
         assert!(diag0.message.contains("NBOR"), "message: {}", diag0.message);
