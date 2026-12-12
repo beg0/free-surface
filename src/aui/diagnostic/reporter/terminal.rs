@@ -33,6 +33,15 @@ impl Palette {
                 .effects(Effects::BOLD),
         }
     }
+
+    /// Get the style associated to a severity
+    fn severity_to_style(&self, severity: &Severity) -> &Style {
+        match severity {
+            Severity::Error => &self.error,
+            Severity::Warning => &self.warning,
+            Severity::Hint => &self.hint,
+        }
+    }
 }
 
 /// Render Text Parser Diagnostics to a terminal
@@ -53,6 +62,7 @@ impl<W: Write> DiagnosticsRenderer for TerminalDiagnosticsRenderer<W> {
         let palette = Palette::colored();
 
         for d in diagnostics.all() {
+            let severity_style = palette.severity_to_style(&d.severity);
             match &d.loc {
                 DiagnosticLocation::Filename(_) | DiagnosticLocation::TextLoc(_) => {
                     palette.textloc.write_to(&mut self.writer)?;
@@ -68,7 +78,15 @@ impl<W: Write> DiagnosticsRenderer for TerminalDiagnosticsRenderer<W> {
             }
             write!(self.writer, " ")?;
 
-            self.render_severity(&d.severity, &palette)?;
+            let label = match d.severity {
+                Severity::Error => "diag-label-error",
+                Severity::Warning => "diag-label-warning",
+                Severity::Hint => "diag-label-hint",
+            };
+
+            severity_style.write_to(&mut self.writer)?;
+            write!(self.writer, "{}:", t!(label))?;
+            severity_style.write_reset_to(&mut self.writer)?;
 
             writeln!(self.writer, " {}", d.message)?;
         }
@@ -80,31 +98,6 @@ impl<W: Write> DiagnosticsRenderer for TerminalDiagnosticsRenderer<W> {
 impl<W: Write> TerminalDiagnosticsRenderer<W> {
     pub fn new(w: W) -> Self {
         Self { writer: w }
-    }
-
-    fn render_severity(
-        &mut self,
-        severity: &Severity,
-        palette: &Palette,
-    ) -> Result<(), std::io::Error> {
-        match severity {
-            Severity::Error => {
-                palette.error.write_to(&mut self.writer)?;
-                write!(self.writer, "{}:", t!("diag-label-error"))?;
-                palette.error.write_reset_to(&mut self.writer)?;
-            }
-            Severity::Warning => {
-                palette.warning.write_to(&mut self.writer)?;
-                write!(self.writer, "{}:", t!("diag-label-warning"))?;
-                palette.warning.write_reset_to(&mut self.writer)?;
-            }
-            Severity::Hint => {
-                palette.hint.write_to(&mut self.writer)?;
-                write!(self.writer, "{}:", t!("diag-label-hint"))?;
-                palette.hint.write_reset_to(&mut self.writer)?;
-            }
-        }
-        Ok(())
     }
 }
 
