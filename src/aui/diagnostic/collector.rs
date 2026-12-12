@@ -4,7 +4,7 @@
 use fluent_message::FluentMessage;
 use std::fmt;
 
-use crate::aui::diagnostic::textlocalisation::TextLoc;
+use crate::aui::diagnostic::textlocalisation::{TextLoc, TextSpan};
 
 /// Diagnostic severity
 #[derive(Clone, PartialEq, Debug)]
@@ -27,6 +27,7 @@ pub enum Severity {
 #[derive(Debug, Clone, PartialEq)]
 pub enum DiagnosticLocation {
     TextLoc(TextLoc),
+    TextSpan(TextSpan),
     Filename(String),
     None,
 }
@@ -35,6 +36,7 @@ impl fmt::Display for DiagnosticLocation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             DiagnosticLocation::TextLoc(loc) => loc.fmt(f),
+            DiagnosticLocation::TextSpan(span) => span.fmt(f),
             DiagnosticLocation::Filename(filename) => filename.fmt(f),
             DiagnosticLocation::None => write!(f, ""),
         }
@@ -66,6 +68,14 @@ impl Diagnostic {
     /// - `loc`: location in the document where the diagnostic is.
     pub fn with_textloc(&mut self, loc: TextLoc) -> &mut Self {
         self.loc = DiagnosticLocation::TextLoc(loc);
+        self
+    }
+
+    /// Add [TextSpan] info to a diagnostic
+    /// # Parameters
+    /// - `span`: location in the document where the diagnostic is.
+    pub fn with_textspan(&mut self, span: TextSpan) -> &mut Self {
+        self.loc = DiagnosticLocation::TextSpan(span);
         self
     }
 

@@ -36,6 +36,9 @@ impl<W: Write> DiagnosticsRenderer for JsonDiagnosticsRenderer<W> {
                     DiagnosticLocation::TextLoc(loc) => {
                         locations.push(serde_json::to_value(loc)?);
                     }
+                    DiagnosticLocation::TextSpan(span) => {
+                        locations.push(serde_json::to_value(span)?);
+                    }
                     DiagnosticLocation::Filename(filename) => {
                         locations.push(serde_json::json!({
                             "filename": filename

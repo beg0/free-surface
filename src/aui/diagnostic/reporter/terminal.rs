@@ -53,10 +53,15 @@ impl<W: Write> DiagnosticsRenderer for TerminalDiagnosticsRenderer<W> {
         let palette = Palette::colored();
 
         for d in diagnostics.all() {
-            match d.loc {
+            match &d.loc {
                 DiagnosticLocation::Filename(_) | DiagnosticLocation::TextLoc(_) => {
                     palette.textloc.write_to(&mut self.writer)?;
                     write!(self.writer, "{}:", d.loc)?;
+                    palette.textloc.write_reset_to(&mut self.writer)?;
+                }
+                DiagnosticLocation::TextSpan(span) => {
+                    palette.textloc.write_to(&mut self.writer)?;
+                    write!(self.writer, "{}:", span.to_textloc())?;
                     palette.textloc.write_reset_to(&mut self.writer)?;
                 }
                 DiagnosticLocation::None => {}
