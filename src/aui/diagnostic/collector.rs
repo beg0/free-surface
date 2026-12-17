@@ -1,5 +1,6 @@
 //! # Parsing error collection
 //!
+use std::path::PathBuf;
 
 use fluent_message::FluentMessage;
 use std::fmt;
@@ -40,6 +41,30 @@ impl fmt::Display for DiagnosticLocation {
             DiagnosticLocation::Filename(filename) => filename.fmt(f),
             DiagnosticLocation::None => write!(f, ""),
         }
+    }
+}
+
+impl From<TextLoc> for DiagnosticLocation {
+    fn from(value: TextLoc) -> Self {
+        DiagnosticLocation::TextLoc(value)
+    }
+}
+
+impl From<TextSpan> for DiagnosticLocation {
+    fn from(value: TextSpan) -> Self {
+        DiagnosticLocation::TextSpan(value)
+    }
+}
+
+impl From<String> for DiagnosticLocation {
+    fn from(value: String) -> Self {
+        DiagnosticLocation::Filename(value)
+    }
+}
+
+impl From<PathBuf> for DiagnosticLocation {
+    fn from(value: PathBuf) -> Self {
+        DiagnosticLocation::Filename(value.to_string_lossy().into())
     }
 }
 
@@ -221,10 +246,14 @@ impl Diagnostics {
     /// [`error`](Self::error) on it once; convenient for building an
     /// early-return diagnostics value from a single failure.
     #[must_use]
-    pub fn from_single_error(message: impl FluentMessage, loc: TextLoc) -> Self {
-        let mut diag = Self::default();
-        diag.error(message).with_textloc(loc);
-        diag
+    pub fn from_single_error(
+        message: impl FluentMessage,
+        loc: impl Into<DiagnosticLocation>,
+    ) -> Self {
+        let mut diagnostics = Self::default();
+        let diag = diagnostics.error(message);
+        diag.loc = loc.into();
+        diagnostics
     }
 }
 
