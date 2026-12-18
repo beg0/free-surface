@@ -169,7 +169,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
                 self.diag
                     .error(DamoclesError::StopCommand { cmd: cmd.token })
                     .with_textspan(cmd.pos);
-                return None;
+                exit_code = DamoclesCommandStatus::Exit
             }
             "FIN" => {
                 exit_code = DamoclesCommandStatus::Exit;
