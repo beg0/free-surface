@@ -15,7 +15,7 @@ use super::dicofile;
 use super::parse_helpers::{
     DamoclesCommandStatus, DamoclesError, DamoclesParser, KeywordParseInfo, TokenInfo,
 };
-use crate::aui::diagnostic::textlocalisation::{TextLoc, TextLocalisation};
+use crate::aui::diagnostic::textlocalisation::{CursorPos, TextLoc, TextLocalisation, TextSpan};
 
 use crate::aui::diagnostic::collector::Diagnostics;
 
@@ -168,7 +168,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
             "STO" => {
                 self.diag
                     .error(DamoclesError::StopCommand { cmd: cmd.token })
-                    .with_textloc(cmd.start_pos);
+                    .with_textspan(cmd.pos);
                 return None;
             }
             "FIN" => {
@@ -180,7 +180,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
             _ => {
                 self.diag
                     .error(DamoclesError::UnknownCommand { cmd: cmd.token })
-                    .with_textloc(cmd.start_pos);
+                    .with_textspan(cmd.pos);
                 return None;
             }
         };
@@ -191,6 +191,9 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
     fn loc(&self, pos: (usize, usize)) -> TextLoc {
         self.top_pos.clone_with_line_col(pos.0, pos.1)
     }
+    fn span(&self, start: CursorPos, end: CursorPos) -> TextSpan {
+        TextSpan::from((self.top_pos.filename_arc().clone(), start, end))
+    }
 
     fn new_field(&mut self, mut kpi: KeywordParseInfo) {
         let Some(keyword) = self.dico.get(kpi.keyname()) else {
@@ -198,7 +201,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
                 .error(ParseError::UnknownKey {
                     key: kpi.key.token.clone(),
                 })
-                .with_textloc(kpi.key.start_pos.clone());
+                .with_textspan(kpi.key.pos.clone());
             return;
         };
 
@@ -217,7 +220,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
                             key: kpi.key.token.clone(),
                             reason,
                         })
-                        .with_textloc(entry.start_pos.clone());
+                        .with_textspan(entry.pos.clone());
                 }
                 return;
             }
@@ -235,7 +238,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
                             min: boundaries.0,
                             max: boundaries.1,
                         })
-                        .with_textloc(failed_value.start_pos.clone());
+                        .with_textspan(failed_value.pos.clone());
                 }
             }
             if nb_of_failures > 0 {
@@ -254,7 +257,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
                                 value: failed_value.token.clone(),
                                 reason,
                             })
-                            .with_textloc(failed_value.start_pos.clone());
+                            .with_textspan(failed_value.pos.clone());
                     }
                 }
                 return;

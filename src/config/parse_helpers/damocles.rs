@@ -33,7 +33,7 @@ use fluent_message::FluentMessage;
 use std::iter::Iterator;
 
 use crate::aui::diagnostic::collector::Diagnostics;
-use crate::aui::diagnostic::textlocalisation::TextLoc;
+use crate::aui::diagnostic::textlocalisation::{CursorPos, TextLoc, TextSpan};
 
 use super::locatedchars;
 use super::unquote_single;
@@ -123,8 +123,13 @@ impl<'a, T: DamoclesParser> DamoclesParseContext<'a, T> {
         let raw_val = &input[self.token_start_offset..self.last_non_whitespace_offset];
         let ret = Some(TokenInfo {
             token: unquote_single(raw_val),
-            start_pos: self.field_parser.loc(self.token_start_pos),
-            end_pos: self.field_parser.loc(self.last_non_whitespace_pos),
+            pos: self.field_parser.span(
+                CursorPos::new(self.token_start_pos.0, self.token_start_pos.1),
+                CursorPos::new(
+                    self.last_non_whitespace_pos.0,
+                    self.last_non_whitespace_pos.1,
+                ),
+            ),
         });
         self.token_start_offset = 0;
         self.token_start_pos = (0, 0);
@@ -345,7 +350,7 @@ impl<'a, T: DamoclesParser> DamoclesParseContext<'a, T> {
                         self.field_parser
                             .diag()
                             .error(e)
-                            .with_textloc(unwrapped_token.start_pos.clone());
+                            .with_textloc(unwrapped_token.pos.to_textloc());
                     }
                 }
                 token = None;
@@ -413,7 +418,7 @@ impl<'a, T: DamoclesParser> DamoclesParseContext<'a, T> {
                     self.field_parser
                         .diag()
                         .error(e)
-                        .with_textloc(unwrapped_token.start_pos.clone());
+                        .with_textloc(unwrapped_token.pos.to_textloc());
                 }
             }
             //token = None;
@@ -433,7 +438,7 @@ impl<'a, T: DamoclesParser> DamoclesParseContext<'a, T> {
                 self.field_parser
                     .diag()
                     .error(e)
-                    .with_textloc(unwrapped_key.start_pos);
+                    .with_textspan(unwrapped_key.pos);
             }
         } else {
             // Nothing to proceed.
@@ -458,6 +463,9 @@ pub trait DamoclesParser {
 
     /// Compute TextLoc from a {line, col} pair
     fn loc(&self, pos: (usize, usize)) -> TextLoc;
+
+    /// Compute TextSpan from a {line, col} pair
+    fn span(&self, start: CursorPos, end: CursorPos) -> TextSpan;
 
     /// Parse "key = value" pairs from a block, handling multiline values.
     /// A new key starts when a line matches "IDENTIFIER = ...".

@@ -1,7 +1,8 @@
-use crate::aui::diagnostic::textlocalisation::{TextLoc, TextLocalisation};
+use crate::aui::diagnostic::textlocalisation::{CursorPos, TextLocalisation, TextSpan};
 
 use super::*;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 const FILENAME: &str = "wonderful_file.txt";
 
@@ -16,12 +17,15 @@ fn paths(v: &[&str]) -> Vec<PathBuf> {
 }
 
 fn to_token(v: &str) -> TokenInfo {
-    let start_pos = TextLoc::from((FILENAME, 5));
-    let end_pos = start_pos.clone_with_col(v.len());
+    let pos = TextSpan::from((
+        Arc::new(PathBuf::from(FILENAME)),
+        CursorPos::new(1, 5),
+        CursorPos::new(1, 5 + v.len()),
+    ));
+
     TokenInfo {
         token: v.to_owned(),
-        start_pos,
-        end_pos,
+        pos,
     }
 }
 
@@ -30,13 +34,15 @@ fn to_tokens(values: &[&str]) -> Vec<TokenInfo> {
     values
         .iter()
         .map(|v| {
-            let start_pos = TextLoc::from((FILENAME, last_col + 5));
-            let end_pos = start_pos.clone_with_col(v.len());
-            last_col = end_pos.column();
+            let pos = TextSpan::from((
+                Arc::new(PathBuf::from(FILENAME)),
+                CursorPos::new(1, last_col + 5),
+                CursorPos::new(1, last_col + 5 + v.len()),
+            ));
+            last_col = pos.end_column();
             TokenInfo {
                 token: (*v).to_owned(),
-                start_pos,
-                end_pos,
+                pos,
             }
         })
         .collect()
