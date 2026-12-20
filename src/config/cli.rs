@@ -266,7 +266,7 @@ impl BoundariesConditions {
     /// would match what would be returned by a successful
     /// [BoundariesConditions::parse_file]
     pub fn parse_file_best_effort<P: AsRef<Path>>(filename: P) -> (Self, Diagnostics) {
-        let file_pos = TextLoc::from((&filename, 0));
+        let file_pos = TextLoc::from(filename.as_ref());
 
         match std::fs::read_to_string(&filename) {
             Ok(content) => parse_from_content_and_textloc(&content, file_pos),

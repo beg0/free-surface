@@ -76,7 +76,7 @@ pub enum DicoParseError {
 
 /// Parse a Telemac dico file
 pub fn parse_file<P: AsRef<Path>>(filename: P) -> Result<Dico, Diagnostics> {
-    let file_pos = TextLoc::from((&filename, 0));
+    let file_pos = TextLoc::from(filename.as_ref());
 
     let content = std::fs::read_to_string(&filename).map_err(|error| {
         Diagnostics::from_single_error(DicoParseError::ReadFileFailure { error }, file_pos.clone())
@@ -92,7 +92,7 @@ pub fn parse(input: &str) -> Result<Dico, Diagnostics> {
 }
 
 fn parse_dico_with_textloc(input: &str, filename: Arc<PathBuf>) -> Result<Dico, Diagnostics> {
-    let file_pos = TextSpan::from((filename.clone(), CursorPos::default(), CursorPos::default()));
+    let file_pos = TextSpan::new(filename.clone(), CursorPos::default(), CursorPos::default());
     let mut parser = DicoFieldParser {
         fields: HashMap::new(),
         block_span: file_pos.clone(),
@@ -464,7 +464,7 @@ impl DamoclesParser for DicoFieldParser {
     }
 
     fn span(&self, start: CursorPos, end: CursorPos) -> TextSpan {
-        TextSpan::from((self.file_pos.filename_arc().clone(), start, end))
+        TextSpan::new(self.file_pos.filename_arc(), start, end)
     }
 
     fn new_field(&mut self, kpi: KeywordParseInfo) {
@@ -514,11 +514,8 @@ impl DamoclesParser for DicoFieldParser {
                 // If it's not a new block, extend the TextSpan of the block up to the last value
                 // of the new entry
                 let start_pos = self.block_span.start_pos();
-                self.block_span = TextSpan::from((
-                    self.block_span.filename_arc().clone(),
-                    start_pos,
-                    kpi_end_pos,
-                ));
+                self.block_span =
+                    TextSpan::new(self.block_span.filename_arc(), start_pos, kpi_end_pos);
             }
         } else {
             self.diag
@@ -701,7 +698,7 @@ mod tests {
     fn parse_choice_help_single_option() {
         let option_and_help = TokenInfo {
             token: "42".to_owned(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(1, 1), CursorPos::new(1, 2))),
+            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 1), CursorPos::new(1, 2)),
         };
 
         let (ti, help) = parse_choice_help(option_and_help);
@@ -709,7 +706,7 @@ mod tests {
         assert_eq!(ti.token.as_str(), "42");
         assert_eq!(
             ti.pos,
-            TextSpan::from((filename_arc(), CursorPos::new(1, 1), CursorPos::new(1, 2)))
+            TextSpan::new(filename_arc(), CursorPos::new(1, 1), CursorPos::new(1, 2))
         );
         assert!(help.is_empty());
     }
@@ -718,7 +715,7 @@ mod tests {
     fn parse_choice_help_equal_sign() {
         let option_and_help = TokenInfo {
             token: "  42 = \"answer to universe, life and everything\"".to_owned(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(1, 0), CursorPos::new(1, 0))),
+            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 0), CursorPos::new(1, 0)),
         };
 
         let (ti, help) = parse_choice_help(option_and_help);
@@ -731,7 +728,7 @@ mod tests {
     fn parse_choice_help_semicolumn_sign() {
         let option_and_help = TokenInfo {
             token: "  42 : \"answer to universe, life and everything\"".to_owned(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(1, 0), CursorPos::new(1, 0))),
+            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 0), CursorPos::new(1, 0)),
         };
 
         let (ti, help) = parse_choice_help(option_and_help);

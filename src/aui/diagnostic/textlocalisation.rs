@@ -1,5 +1,6 @@
 //! # Location of a diagnostic within a text file
-use std::path::PathBuf;
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 mod cursorpos;
@@ -88,3 +89,33 @@ pub trait TextLocalisation: Sized {
         self.clone_with_line_col(self.line(), column)
     }
 }
+
+/// Trait for converting a filename to an `Arc<PathBuf>`
+pub trait ToSmartPathBuf {
+    fn to_arc(self) -> Arc<PathBuf>;
+}
+
+impl ToSmartPathBuf for Arc<PathBuf> {
+    fn to_arc(self) -> Arc<PathBuf> {
+        self
+    }
+}
+
+impl ToSmartPathBuf for &Arc<PathBuf> {
+    fn to_arc(self) -> Arc<PathBuf> {
+        self.clone()
+    }
+}
+
+macro_rules! impl_to_arc {
+    ($($t:ty),* $(,)?) => {
+        $(
+            impl ToSmartPathBuf for $t {
+                fn to_arc(self) -> Arc<PathBuf> {
+                    Arc::new(PathBuf::from(self))
+                }
+            }
+        )*
+    };
+}
+impl_to_arc!(PathBuf, &Path, &PathBuf, &str, String, &String, OsString, &OsStr);

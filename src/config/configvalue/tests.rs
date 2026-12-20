@@ -2,7 +2,6 @@ use crate::aui::diagnostic::textlocalisation::{CursorPos, TextLocalisation, Text
 
 use super::*;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 const FILENAME: &str = "wonderful_file.txt";
 
@@ -17,11 +16,11 @@ fn paths(v: &[&str]) -> Vec<PathBuf> {
 }
 
 fn to_token(v: &str) -> TokenInfo {
-    let pos = TextSpan::from((
-        Arc::new(PathBuf::from(FILENAME)),
+    let pos = TextSpan::new(
+        FILENAME,
         CursorPos::new(1, 5),
         CursorPos::new(1, 5 + v.len()),
-    ));
+    );
 
     TokenInfo {
         token: v.to_owned(),
@@ -34,11 +33,11 @@ fn to_tokens(values: &[&str]) -> Vec<TokenInfo> {
     values
         .iter()
         .map(|v| {
-            let pos = TextSpan::from((
-                Arc::new(PathBuf::from(FILENAME)),
+            let pos = TextSpan::new(
+                FILENAME,
                 CursorPos::new(1, last_col + 5),
                 CursorPos::new(1, last_col + 5 + v.len()),
-            ));
+            );
             last_col = pos.end_column();
             TokenInfo {
                 token: (*v).to_owned(),

@@ -3,15 +3,14 @@
 //! [TextLoc] stores a position in a text file
 //!
 
-use std::convert::AsRef;
 use std::convert::From;
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde::ser::SerializeStruct;
 
-use super::{CursorPos, TextLocalisation, TextSpan, UNKNOWN_FILE};
+use super::{CursorPos, TextLocalisation, TextSpan, ToSmartPathBuf, UNKNOWN_FILE};
 
 /// A localisation in a text file
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -36,36 +35,18 @@ impl From<TextSpan> for TextLoc {
 // Impl From with filename
 //------------------------
 
-impl<P: AsRef<Path>> From<(P, usize)> for TextLoc {
+impl<P: ToSmartPathBuf> From<P> for TextLoc {
+    fn from(filename: P) -> Self {
+        Self {
+            filename: filename.to_arc(),
+            pos: CursorPos::default(),
+        }
+    }
+}
+
+impl<P: ToSmartPathBuf> From<(P, usize)> for TextLoc {
     fn from((filename, line): (P, usize)) -> Self {
-        Self::from((filename, line, 0))
-    }
-}
-
-impl<P: AsRef<Path>> From<(P, usize, usize)> for TextLoc {
-    fn from((filename, line, column): (P, usize, usize)) -> Self {
-        Self {
-            filename: Arc::new(PathBuf::from(filename.as_ref())),
-            pos: CursorPos::new(line, column),
-        }
-    }
-}
-
-impl From<(Arc<PathBuf>, CursorPos)> for TextLoc {
-    fn from((filename, pos): (Arc<PathBuf>, CursorPos)) -> Self {
-        Self { filename, pos }
-    }
-}
-
-// Impl From without filename
-//---------------------------
-
-impl From<usize> for TextLoc {
-    fn from(line: usize) -> Self {
-        Self {
-            filename: Arc::new(PathBuf::new()),
-            pos: CursorPos::new(line, 0),
-        }
+        Self::new(filename, CursorPos::new(line, 0))
     }
 }
 
@@ -118,6 +99,16 @@ impl TextLocalisation for TextLoc {
         Self {
             filename: Arc::clone(&self.filename),
             pos: CursorPos::new(line, column),
+        }
+    }
+}
+
+impl TextLoc {
+    #[must_use]
+    pub fn new<T: ToSmartPathBuf>(filename: T, pos: CursorPos) -> Self {
+        Self {
+            filename: filename.to_arc(),
+            pos,
         }
     }
 }

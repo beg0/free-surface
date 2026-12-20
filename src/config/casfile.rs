@@ -70,7 +70,7 @@ impl<'a> Parser<'a> {
         &self,
         filename: P,
     ) -> Result<HashMap<String, ConfigValue>, Diagnostics> {
-        let file_pos = TextLoc::from((&filename, 0));
+        let file_pos = TextLoc::from(filename.as_ref());
 
         let cascontent = std::fs::read_to_string(&filename).map_err(|error| {
             Diagnostics::from_single_error(ParseError::ReadFileFailure { error }, file_pos.clone())
@@ -192,7 +192,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
         self.top_pos.clone_with_line_col(pos.0, pos.1)
     }
     fn span(&self, start: CursorPos, end: CursorPos) -> TextSpan {
-        TextSpan::from((self.top_pos.filename_arc().clone(), start, end))
+        TextSpan::new(self.top_pos.filename_arc(), start, end)
     }
 
     fn new_field(&mut self, mut kpi: KeywordParseInfo) {

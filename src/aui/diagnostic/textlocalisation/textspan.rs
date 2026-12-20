@@ -2,15 +2,14 @@
 //!
 //! [TextSpan] define a range in a text file
 //!
-use std::convert::AsRef;
 use std::convert::From;
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde::ser::SerializeStruct;
 
-use super::{CursorPos, TextLoc, TextLocalisation, UNKNOWN_FILE};
+use super::{CursorPos, TextLoc, TextLocalisation, ToSmartPathBuf, UNKNOWN_FILE};
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct TextSpan {
@@ -39,52 +38,21 @@ impl From<TextLoc> for TextSpan {
 // Impl From with filename
 //------------------------
 
-impl<P: AsRef<Path>> From<(P, usize)> for TextSpan {
-    fn from((filename, line): (P, usize)) -> Self {
-        Self::from((filename, line, 0))
-    }
-}
-
-impl<P: AsRef<Path>> From<(P, usize, usize)> for TextSpan {
-    fn from((filename, line, column): (P, usize, usize)) -> Self {
-        let pos = CursorPos::new(line, column);
+impl<P: ToSmartPathBuf> From<P> for TextSpan {
+    fn from(filename: P) -> Self {
         Self {
-            filename: Arc::new(PathBuf::from(filename.as_ref())),
-            start: pos,
-            end: pos,
-        }
-    }
-}
-
-impl From<(Arc<PathBuf>, CursorPos, CursorPos)> for TextSpan {
-    fn from((filename, start, end): (Arc<PathBuf>, CursorPos, CursorPos)) -> Self {
-        Self {
-            filename,
-            start,
-            end,
-        }
-    }
-}
-
-// Impl From without filename
-//---------------------------
-
-impl From<usize> for TextSpan {
-    fn from(line: usize) -> Self {
-        let pos = CursorPos::new(line, 0);
-        Self {
-            filename: Arc::new(PathBuf::new()),
-            start: pos,
-            end: pos,
+            filename: filename.to_arc(),
+            start: CursorPos::default(),
+            end: CursorPos::default(),
         }
     }
 }
 
 impl TextSpan {
     #[must_use]
-    pub fn new(start: CursorPos, end: CursorPos) -> Self {
+    pub fn new<T: ToSmartPathBuf>(filename: T, start: CursorPos, end: CursorPos) -> Self {
         Self {
-            filename: Arc::new(PathBuf::new()),
+            filename: filename.to_arc(),
             start,
             end,
         }
@@ -141,7 +109,7 @@ impl TextSpan {
     }
 
     pub fn to_textloc(&self) -> TextLoc {
-        TextLoc::from((self.filename.clone(), self.start))
+        TextLoc::new(&self.filename, self.start)
     }
 }
 
@@ -200,5 +168,29 @@ impl serde::Serialize for TextSpan {
         s.serialize_field("end_line", &self.end_line())?;
         s.serialize_field("end_column", &self.end_column())?;
         s.end()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::aui::diagnostic::textlocalisation::{CursorPos, TextLocalisation};
+    use std::sync::Arc;
+
+    use super::TextSpan;
+
+    #[test]
+    fn ctor() {
+        let span1 = TextSpan::new("/dev/null", CursorPos::default(), CursorPos::default());
+
+        assert_eq!(Arc::strong_count(&span1.filename), 1);
+
+        let span2 = TextSpan::new(
+            span1.filename_arc(),
+            CursorPos::default(),
+            CursorPos::default(),
+        );
+
+        assert_eq!(Arc::strong_count(&span1.filename), 2);
+        assert_eq!(Arc::strong_count(&span2.filename), 2);
     }
 }

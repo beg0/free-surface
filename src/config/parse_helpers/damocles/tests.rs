@@ -40,11 +40,11 @@ impl DamoclesParser for DamoclesTester {
     }
 
     fn loc(&self, pos: (usize, usize)) -> TextLoc {
-        TextLoc::from((String::from("test.txt"), pos.0, pos.1))
+        TextLoc::new(String::from("test.txt"), CursorPos::new(pos.0, pos.1))
     }
 
     fn span(&self, start: CursorPos, end: CursorPos) -> TextSpan {
-        TextSpan::from((Arc::from(PathBuf::from("test.txt")), start, end))
+        TextSpan::new("test.txt", start, end)
     }
 }
 
@@ -102,14 +102,14 @@ fn test_multiple_fields() {
         fields[0].key,
         TokenInfo {
             token: "KEY1".into(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(1, 1), CursorPos::new(1, 4)))
+            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 1), CursorPos::new(1, 4))
         }
     );
     assert_eq!(
         fields[0].values,
         vec![TokenInfo {
             token: "value1".into(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(1, 8), CursorPos::new(1, 13)))
+            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 8), CursorPos::new(1, 13))
         }]
     );
 
@@ -117,14 +117,14 @@ fn test_multiple_fields() {
         fields[1].key,
         TokenInfo {
             token: "KEY2".into(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(2, 1), CursorPos::new(2, 4)))
+            pos: TextSpan::new(filename_arc(), CursorPos::new(2, 1), CursorPos::new(2, 4))
         }
     );
     assert_eq!(
         fields[1].values,
         vec![TokenInfo {
             token: "value2".into(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(2, 8), CursorPos::new(2, 13)))
+            pos: TextSpan::new(filename_arc(), CursorPos::new(2, 8), CursorPos::new(2, 13))
         }]
     );
 
@@ -132,14 +132,14 @@ fn test_multiple_fields() {
         fields[2].key,
         TokenInfo {
             token: "KEY3".into(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(3, 1), CursorPos::new(3, 4)))
+            pos: TextSpan::new(filename_arc(), CursorPos::new(3, 1), CursorPos::new(3, 4))
         }
     );
     assert_eq!(
         fields[2].values,
         vec![TokenInfo {
             token: "value3".into(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(3, 8), CursorPos::new(3, 13)))
+            pos: TextSpan::new(filename_arc(), CursorPos::new(3, 8), CursorPos::new(3, 13))
         }]
     );
 }
@@ -249,7 +249,7 @@ fn test_quoted_block_does_not_start_new_key() {
         fields[0].values,
         vec![TokenInfo {
             token: "start\nFAKEKEY = not a key\nend".into(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(1, 7), CursorPos::new(3, 4)))
+            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 7), CursorPos::new(3, 4))
         }]
     );
 }
@@ -264,7 +264,7 @@ fn test_escaped_quote_in_quote() {
         fields[0].values,
         vec![TokenInfo {
             token: "it's fine".into(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(1, 7), CursorPos::new(1, 18)))
+            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 7), CursorPos::new(1, 18))
         }]
     );
     assert_eq!(fields[1].keyname(), "KEY2");
@@ -272,7 +272,7 @@ fn test_escaped_quote_in_quote() {
         fields[1].values,
         vec![TokenInfo {
             token: "value2".into(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(2, 8), CursorPos::new(2, 13)))
+            pos: TextSpan::new(filename_arc(), CursorPos::new(2, 8), CursorPos::new(2, 13))
         }]
     );
 }
@@ -287,7 +287,7 @@ fn test_multiple_quoted_values() {
         fields[0].values,
         vec![TokenInfo {
             token: "value1".into(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(1, 8), CursorPos::new(1, 15)))
+            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 8), CursorPos::new(1, 15))
         }]
     );
     assert_eq!(fields[1].keyname(), "KEY2");
@@ -295,7 +295,7 @@ fn test_multiple_quoted_values() {
         fields[1].values,
         vec![TokenInfo {
             token: "value2".into(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(2, 8), CursorPos::new(2, 15)))
+            pos: TextSpan::new(filename_arc(), CursorPos::new(2, 8), CursorPos::new(2, 15))
         }]
     );
 }
@@ -310,7 +310,7 @@ fn test_quoted_block_preserves_indentation() {
         fields[0].values,
         vec![TokenInfo {
             token: "  indented line\n  another".into(),
-            pos: TextSpan::from((filename_arc(), CursorPos::new(2, 1), CursorPos::new(3, 10)))
+            pos: TextSpan::new(filename_arc(), CursorPos::new(2, 1), CursorPos::new(3, 10))
         }]
     );
 }
