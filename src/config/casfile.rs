@@ -218,7 +218,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
         kpi.fix_list(&keyword.type_, nargs);
         let value_parse_infos = &mut kpi.values;
 
-        let parse_result = configvalue::parse_value_2(value_parse_infos, &keyword.type_, nargs);
+        let parse_result = configvalue::parse_value(value_parse_infos, &keyword.type_, nargs);
 
         let value = match parse_result {
             Ok(v) => v,

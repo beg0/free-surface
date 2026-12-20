@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::str::FromStr;
 use std::sync::Arc;
 
-use super::super::configvalue::{parse_single_value_2, parse_value_2, ConfigValue, DicoType};
+use super::super::configvalue::{parse_single_value, parse_value, ConfigValue, DicoType};
 use super::super::parse_helpers::unquote_single;
 use super::super::parse_helpers::{
     DamoclesCommandStatus, DamoclesError, DamoclesParser, KeywordParseInfo, TokenInfo,
@@ -230,7 +230,7 @@ fn parse_block(
 
         let default_val: Option<ConfigValue> = kpi_defaults.and_then(|kpi| {
             let values = kpi.fixed_list_values(&type_, nargs);
-            match parse_value_2(&values, &type_, nargs) {
+            match parse_value(&values, &type_, nargs) {
                 Ok(res) => Some(res),
                 Err(errors) => {
                     for (entry, reason) in errors {
@@ -263,7 +263,7 @@ fn parse_block(
         for entry in choices_text_with_loc {
             let (option_token, help_text) = parse_choice_help(entry);
 
-            match parse_single_value_2(&option_token, &type_) {
+            match parse_single_value(&option_token, &type_) {
                 Ok(option) => {
                     choices_values.push(option.clone());
                     choices_help.push(ChoiceOptionHelp {
