@@ -26,6 +26,12 @@ impl CursorPos {
     pub fn column(&self) -> usize {
         self.column
     }
+
+    /// Check if a CursorPos represent a valid position in a file
+    #[must_use]
+    pub fn is_valid_pos(&self) -> bool {
+        self.line > 0 && self.column > 0
+    }
 }
 
 // fmt::Display
@@ -48,5 +54,12 @@ mod tests {
         let cursor = CursorPos::new(3, 4);
         assert_eq!(cursor.line(), 3);
         assert_eq!(cursor.column(), 4);
+        assert!(cursor.is_valid_pos());
+    }
+
+    #[test]
+    fn default_is_invalid() {
+        let default = CursorPos::default();
+        assert!(!default.is_valid_pos());
     }
 }

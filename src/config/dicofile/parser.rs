@@ -456,11 +456,8 @@ impl DamoclesParser for DicoFieldParser {
         Some(exit_code)
     }
 
-    fn loc(&self, pos: (usize, usize)) -> TextLoc {
-        // pos is 1-based, but here we want an offset, so something which is 0-based
-        self.file_pos
-            .clone_with_line_offset_col(pos.0, pos.1)
-            .to_textloc()
+    fn loc(&self, pos: CursorPos) -> TextLoc {
+        TextLoc::new(self.file_pos.filename_arc(), pos)
     }
 
     fn span(&self, start: CursorPos, end: CursorPos) -> TextSpan {

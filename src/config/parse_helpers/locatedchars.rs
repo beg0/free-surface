@@ -1,12 +1,12 @@
-type LineCol = (usize, usize);
+use crate::aui::diagnostic::textlocalisation::CursorPos;
 
 pub struct LocatedChars<'a> {
     input: &'a str,
     offset: usize,
     line_num: usize,
     col_num: usize,
-    peeked: Option<((usize, char), LineCol)>,
-    pos: LineCol,
+    peeked: Option<((usize, char), CursorPos)>,
+    pos: CursorPos,
 }
 
 #[allow(dead_code)]
@@ -18,12 +18,12 @@ impl<'a> LocatedChars<'a> {
             line_num: 1,
             col_num: 1,
             peeked: None,
-            pos: (1, 1),
+            pos: CursorPos::new(1, 1),
         }
     }
 
-    pub fn pos(&self) -> (usize, usize) {
-        (self.pos.0, self.pos.1)
+    pub fn pos(&self) -> CursorPos {
+        self.pos
     }
 
     pub fn peek(&mut self) -> Option<(usize, char)> {
@@ -58,10 +58,10 @@ impl<'a> LocatedChars<'a> {
         &self.input[self.offset..]
     }
 
-    fn next_inner(&mut self) -> Option<((usize, char), LineCol)> {
+    fn next_inner(&mut self) -> Option<((usize, char), CursorPos)> {
         let c = self.remaining().chars().next()?;
         let offset = self.offset;
-        let pos = (self.line_num, self.col_num);
+        let pos = CursorPos::new(self.line_num, self.col_num);
 
         match c {
             '\r' => {
@@ -179,14 +179,14 @@ mod tests {
     #[test]
     fn test_pos_before_any_next_is_one_one() {
         let iter = LocatedChars::new("abc");
-        assert_eq!(iter.pos(), (1, 1));
+        assert_eq!(iter.pos(), CursorPos::new(1, 1));
     }
 
     #[test]
     fn test_pos_after_first_char() {
         let mut iter = LocatedChars::new("abc");
         iter.next();
-        assert_eq!(iter.pos(), (1, 1));
+        assert_eq!(iter.pos(), CursorPos::new(1, 1));
     }
 
     #[test]
@@ -194,7 +194,7 @@ mod tests {
         let mut iter = LocatedChars::new("abc");
         iter.next();
         iter.next();
-        assert_eq!(iter.pos(), (1, 2));
+        assert_eq!(iter.pos(), CursorPos::new(1, 2));
     }
 
     #[test]
@@ -202,9 +202,9 @@ mod tests {
         let mut iter = LocatedChars::new("a\nb");
         iter.next();
         iter.next();
-        assert_eq!(iter.pos(), (1, 2));
+        assert_eq!(iter.pos(), CursorPos::new(1, 2));
         iter.next();
-        assert_eq!(iter.pos(), (2, 1));
+        assert_eq!(iter.pos(), CursorPos::new(2, 1));
     }
 
     #[test]
@@ -212,9 +212,9 @@ mod tests {
         let mut iter = LocatedChars::new("a\rb");
         iter.next();
         iter.next();
-        assert_eq!(iter.pos(), (1, 2));
+        assert_eq!(iter.pos(), CursorPos::new(1, 2));
         iter.next();
-        assert_eq!(iter.pos(), (2, 1));
+        assert_eq!(iter.pos(), CursorPos::new(2, 1));
     }
 
     #[test]
@@ -222,9 +222,9 @@ mod tests {
         let mut iter = LocatedChars::new("a\r\nb");
         iter.next();
         iter.next();
-        assert_eq!(iter.pos(), (1, 2));
+        assert_eq!(iter.pos(), CursorPos::new(1, 2));
         iter.next();
-        assert_eq!(iter.pos(), (2, 1));
+        assert_eq!(iter.pos(), CursorPos::new(2, 1));
     }
 
     #[test]
@@ -232,7 +232,7 @@ mod tests {
         let mut iter = LocatedChars::new("abc");
         iter.next();
         iter.peek();
-        assert_eq!(iter.pos(), (1, 1));
+        assert_eq!(iter.pos(), CursorPos::new(1, 1));
     }
 
     #[test]
@@ -241,7 +241,7 @@ mod tests {
         iter.next();
         iter.peek();
         iter.next();
-        assert_eq!(iter.pos(), (1, 2));
+        assert_eq!(iter.pos(), CursorPos::new(1, 2));
     }
 
     // =========================================================

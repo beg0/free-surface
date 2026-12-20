@@ -39,8 +39,8 @@ impl DamoclesParser for DamoclesTester {
         &mut self.diag
     }
 
-    fn loc(&self, pos: (usize, usize)) -> TextLoc {
-        TextLoc::new(String::from("test.txt"), CursorPos::new(pos.0, pos.1))
+    fn loc(&self, pos: CursorPos) -> TextLoc {
+        TextLoc::new(String::from("test.txt"), pos)
     }
 
     fn span(&self, start: CursorPos, end: CursorPos) -> TextSpan {

@@ -188,8 +188,8 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
         Some(exit_code)
     }
 
-    fn loc(&self, pos: (usize, usize)) -> TextLoc {
-        self.top_pos.clone_with_line_col(pos.0, pos.1)
+    fn loc(&self, pos: CursorPos) -> TextLoc {
+        TextLoc::new(self.top_pos.filename_arc(), pos)
     }
     fn span(&self, start: CursorPos, end: CursorPos) -> TextSpan {
         TextSpan::new(self.top_pos.filename_arc(), start, end)
