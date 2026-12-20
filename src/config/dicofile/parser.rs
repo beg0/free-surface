@@ -381,9 +381,9 @@ struct DicoFieldParser {
     /// the diagnostics
     filename: Arc<PathBuf>,
 
-    // Fields of the current block
+    /// Fields of the current block
     fields: HashMap<String, KeywordParseInfo>,
-    // Start postion of the current block
+    /// Start postion of the current block
     block_span: TextSpan,
 
     /// All errors encountered during processing
