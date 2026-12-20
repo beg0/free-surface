@@ -5,7 +5,8 @@
 //!
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use fluent_message::FluentMessage;
 
@@ -15,7 +16,7 @@ use super::dicofile;
 use super::parse_helpers::{
     DamoclesCommandStatus, DamoclesError, DamoclesParser, KeywordParseInfo, TokenInfo,
 };
-use crate::aui::diagnostic::textlocalisation::{CursorPos, TextLoc, TextLocalisation, TextSpan};
+use crate::aui::diagnostic::textlocalisation::{CursorPos, TextLoc, TextSpan};
 
 use crate::aui::diagnostic::collector::Diagnostics;
 
@@ -53,7 +54,11 @@ pub struct Parser<'a> {
 
 struct ParserInternal<'a> {
     dico: &'a dicofile::Dico,
-    top_pos: TextLoc,
+
+    /// Filename of the dico (if any)
+    /// Kept as a Arc<PathBuf> thus it is the same references for all
+    /// the diagnostics
+    filename: Arc<PathBuf>,
     result: HashMap<String, ConfigValue>,
     diag: Diagnostics,
 }
@@ -70,31 +75,35 @@ impl<'a> Parser<'a> {
         &self,
         filename: P,
     ) -> Result<HashMap<String, ConfigValue>, Diagnostics> {
-        let file_pos = TextLoc::from(filename.as_ref());
-
         let cascontent = std::fs::read_to_string(&filename).map_err(|error| {
-            Diagnostics::from_single_error(ParseError::ReadFileFailure { error }, file_pos.clone())
+            Diagnostics::from_single_error(
+                ParseError::ReadFileFailure { error },
+                PathBuf::from(filename.as_ref()),
+            )
         })?;
-        self.parse_from_content_and_textloc(cascontent.as_str(), file_pos)
+        self.parse_from_content_and_textloc(
+            cascontent.as_str(),
+            Arc::new(PathBuf::from(filename.as_ref())),
+        )
     }
 
     /// Parse a buffer containing the input of a CAS file
     #[allow(dead_code)]
     pub fn parse(&self, input: &str) -> Result<HashMap<String, ConfigValue>, Diagnostics> {
-        self.parse_from_content_and_textloc(input, TextLoc::default())
+        self.parse_from_content_and_textloc(input, Arc::default())
     }
 
     fn parse_from_content_and_textloc(
         &self,
         input: &str,
-        top_pos: TextLoc,
+        filename: Arc<PathBuf>,
     ) -> Result<HashMap<String, ConfigValue>, Diagnostics> {
         // trash previous results
         let mut internal = ParserInternal {
             dico: self.dico,
             result: HashMap::new(),
             diag: Diagnostics::default(),
-            top_pos,
+            filename,
         };
         internal.parse_fields(input);
 
@@ -189,10 +198,10 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
     }
 
     fn loc(&self, pos: CursorPos) -> TextLoc {
-        TextLoc::new(self.top_pos.filename_arc(), pos)
+        TextLoc::new(&self.filename, pos)
     }
     fn span(&self, start: CursorPos, end: CursorPos) -> TextSpan {
-        TextSpan::new(self.top_pos.filename_arc(), start, end)
+        TextSpan::new(&self.filename, start, end)
     }
 
     fn new_field(&mut self, mut kpi: KeywordParseInfo) {

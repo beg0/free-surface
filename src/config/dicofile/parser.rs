@@ -92,11 +92,11 @@ pub fn parse(input: &str) -> Result<Dico, Diagnostics> {
 }
 
 fn parse_dico_with_textloc(input: &str, filename: Arc<PathBuf>) -> Result<Dico, Diagnostics> {
-    let file_pos = TextSpan::new(filename.clone(), CursorPos::default(), CursorPos::default());
+    let block_span = TextSpan::new(filename.clone(), CursorPos::default(), CursorPos::default());
     let mut parser = DicoFieldParser {
         fields: HashMap::new(),
-        block_span: file_pos.clone(),
-        file_pos,
+        block_span,
+        filename,
         diag: Diagnostics::default(),
         keywords: Vec::new(),
     };
@@ -376,7 +376,10 @@ fn parse_block(
 }
 
 struct DicoFieldParser {
-    file_pos: TextSpan,
+    /// Filename of the dico (if any)
+    /// Kept as a Arc<PathBuf> thus it is the same references for all
+    /// the diagnostics
+    filename: Arc<PathBuf>,
 
     // Fields of the current block
     fields: HashMap<String, KeywordParseInfo>,
@@ -457,11 +460,11 @@ impl DamoclesParser for DicoFieldParser {
     }
 
     fn loc(&self, pos: CursorPos) -> TextLoc {
-        TextLoc::new(self.file_pos.filename_arc(), pos)
+        TextLoc::new(&self.filename, pos)
     }
 
     fn span(&self, start: CursorPos, end: CursorPos) -> TextSpan {
-        TextSpan::new(self.file_pos.filename_arc(), start, end)
+        TextSpan::new(&self.filename, start, end)
     }
 
     fn new_field(&mut self, kpi: KeywordParseInfo) {
