@@ -333,6 +333,7 @@ fn parse_from_content_and_textloc(
         }
     }
 
+    diag.add_source(top_pos.filename(), input);
     (BoundariesConditions(records), diag)
 }
 

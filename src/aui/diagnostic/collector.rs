@@ -1,9 +1,7 @@
 //! # Parsing error collection
 //!
-use std::path::PathBuf;
-
 use fluent_message::FluentMessage;
-use std::fmt;
+use std::{collections::HashMap, fmt, path::PathBuf};
 
 use crate::aui::diagnostic::textlocalisation::{TextLoc, TextSpan};
 
@@ -129,6 +127,9 @@ pub struct Diagnostics {
 
     /// Number of warning encountered.
     warn_count: usize,
+
+    /// Content of the files where the diagnostics came from
+    sources: HashMap<PathBuf, String>,
 }
 
 impl Diagnostics {
@@ -254,6 +255,40 @@ impl Diagnostics {
         let diag = diagnostics.error(message);
         diag.loc = loc.into();
         diagnostics
+    }
+
+    /// Instruct the content of a file where diagnostics refer to
+    ///
+    /// # Examples
+    /// ```rust,no_run
+    /// use free_surface::aui::diagnostic::textlocalisation::TextLoc;
+    /// use free_surface::aui::diagnostic::collector::Diagnostics;
+    /// use fluent_message::FluentMessage;
+    /// use std::file;
+    ///
+    /// #[derive(FluentMessage)]
+    /// struct ErrorMessage {
+    /// }
+    ///
+    /// let filename = "a_file.txt";
+    ///
+    /// let content = std::fs::read_to_string(&filename).expect("Reading error");
+    ///
+    /// let mut diag = Diagnostics::default();
+    /// let loc = TextLoc::from((filename, 42));
+    /// diag.warning(ErrorMessage {})
+    ///     .with_textloc(loc);
+    ///
+    /// diag.add_source(filename, content);
+    /// ```
+    pub fn add_source(&mut self, filename: impl Into<PathBuf>, source: impl ToString) {
+        self.sources.insert(filename.into(), source.to_string());
+    }
+
+    #[must_use]
+    pub fn source_lines<'a>(&'a self, filename: &PathBuf) -> Option<core::str::Lines<'a>> {
+        let source = self.sources.get(filename)?;
+        Some(source.lines())
     }
 }
 
