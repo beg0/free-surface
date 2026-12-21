@@ -5,7 +5,8 @@
 //!
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use fluent_message::FluentMessage;
 
@@ -15,7 +16,7 @@ use super::dicofile;
 use super::parse_helpers::{
     DamoclesCommandStatus, DamoclesError, DamoclesParser, KeywordParseInfo, TokenInfo,
 };
-use super::textloc::TextLoc;
+use crate::aui::diagnostic::textlocalisation::{CursorPos, TextLoc, TextSpan};
 
 use crate::aui::diagnostic::collector::Diagnostics;
 
@@ -53,7 +54,11 @@ pub struct Parser<'a> {
 
 struct ParserInternal<'a> {
     dico: &'a dicofile::Dico,
-    top_pos: TextLoc,
+
+    /// Filename of the dico (if any)
+    /// Kept as a Arc<PathBuf> thus it is the same references for all
+    /// the diagnostics
+    filename: Arc<PathBuf>,
     result: HashMap<String, ConfigValue>,
     diag: Diagnostics,
 }
@@ -70,31 +75,35 @@ impl<'a> Parser<'a> {
         &self,
         filename: P,
     ) -> Result<HashMap<String, ConfigValue>, Diagnostics> {
-        let file_pos = TextLoc::from((&filename, 0));
-
         let cascontent = std::fs::read_to_string(&filename).map_err(|error| {
-            Diagnostics::from_single_error(ParseError::ReadFileFailure { error }, file_pos.clone())
+            Diagnostics::from_single_error(
+                ParseError::ReadFileFailure { error },
+                PathBuf::from(filename.as_ref()),
+            )
         })?;
-        self.parse_from_content_and_textloc(cascontent.as_str(), file_pos)
+        self.parse_from_content_and_textloc(
+            cascontent.as_str(),
+            Arc::new(PathBuf::from(filename.as_ref())),
+        )
     }
 
     /// Parse a buffer containing the input of a CAS file
     #[allow(dead_code)]
     pub fn parse(&self, input: &str) -> Result<HashMap<String, ConfigValue>, Diagnostics> {
-        self.parse_from_content_and_textloc(input, TextLoc::default())
+        self.parse_from_content_and_textloc(input, Arc::default())
     }
 
     fn parse_from_content_and_textloc(
         &self,
         input: &str,
-        top_pos: TextLoc,
+        filename: Arc<PathBuf>,
     ) -> Result<HashMap<String, ConfigValue>, Diagnostics> {
         // trash previous results
         let mut internal = ParserInternal {
             dico: self.dico,
             result: HashMap::new(),
             diag: Diagnostics::default(),
-            top_pos,
+            filename,
         };
         internal.parse_fields(input);
 
@@ -168,8 +177,8 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
             "STO" => {
                 self.diag
                     .error(DamoclesError::StopCommand { cmd: cmd.token })
-                    .with_textloc(cmd.start_pos);
-                return None;
+                    .with_textspan(cmd.pos);
+                exit_code = DamoclesCommandStatus::Exit
             }
             "FIN" => {
                 exit_code = DamoclesCommandStatus::Exit;
@@ -180,7 +189,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
             _ => {
                 self.diag
                     .error(DamoclesError::UnknownCommand { cmd: cmd.token })
-                    .with_textloc(cmd.start_pos);
+                    .with_textspan(cmd.pos);
                 return None;
             }
         };
@@ -188,8 +197,11 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
         Some(exit_code)
     }
 
-    fn loc(&self, pos: (usize, usize)) -> TextLoc {
-        self.top_pos.clone_with_line_col(pos.0, pos.1)
+    fn loc(&self, pos: CursorPos) -> TextLoc {
+        TextLoc::new(&self.filename, pos)
+    }
+    fn span(&self, start: CursorPos, end: CursorPos) -> TextSpan {
+        TextSpan::new(&self.filename, start, end)
     }
 
     fn new_field(&mut self, mut kpi: KeywordParseInfo) {
@@ -198,7 +210,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
                 .error(ParseError::UnknownKey {
                     key: kpi.key.token.clone(),
                 })
-                .with_textloc(kpi.key.start_pos.clone());
+                .with_textspan(kpi.key.pos.clone());
             return;
         };
 
@@ -206,7 +218,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
         kpi.fix_list(&keyword.type_, nargs);
         let value_parse_infos = &mut kpi.values;
 
-        let parse_result = configvalue::parse_value_2(value_parse_infos, &keyword.type_, nargs);
+        let parse_result = configvalue::parse_value(value_parse_infos, &keyword.type_, nargs);
 
         let value = match parse_result {
             Ok(v) => v,
@@ -217,7 +229,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
                             key: kpi.key.token.clone(),
                             reason,
                         })
-                        .with_textloc(entry.start_pos.clone());
+                        .with_textspan(entry.pos.clone());
                 }
                 return;
             }
@@ -235,7 +247,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
                             min: boundaries.0,
                             max: boundaries.1,
                         })
-                        .with_textloc(failed_value.start_pos.clone());
+                        .with_textspan(failed_value.pos.clone());
                 }
             }
             if nb_of_failures > 0 {
@@ -254,7 +266,7 @@ impl<'a> DamoclesParser for ParserInternal<'a> {
                                 value: failed_value.token.clone(),
                                 reason,
                             })
-                            .with_textloc(failed_value.start_pos.clone());
+                            .with_textspan(failed_value.pos.clone());
                     }
                 }
                 return;

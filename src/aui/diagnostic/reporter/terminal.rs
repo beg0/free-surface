@@ -53,10 +53,15 @@ impl<W: Write> DiagnosticsRenderer for TerminalDiagnosticsRenderer<W> {
         let palette = Palette::colored();
 
         for d in diagnostics.all() {
-            match d.loc {
+            match &d.loc {
                 DiagnosticLocation::Filename(_) | DiagnosticLocation::TextLoc(_) => {
                     palette.textloc.write_to(&mut self.writer)?;
                     write!(self.writer, "{}:", d.loc)?;
+                    palette.textloc.write_reset_to(&mut self.writer)?;
+                }
+                DiagnosticLocation::TextSpan(span) => {
+                    palette.textloc.write_to(&mut self.writer)?;
+                    write!(self.writer, "{}:", span.to_textloc())?;
                     palette.textloc.write_reset_to(&mut self.writer)?;
                 }
                 DiagnosticLocation::None => {}
@@ -107,7 +112,7 @@ impl<W: Write> TerminalDiagnosticsRenderer<W> {
 mod tests {
     use super::*;
     use crate::aui::diagnostic::collector::Diagnostics;
-    use crate::config::textloc::TextLoc;
+    use crate::aui::diagnostic::textlocalisation::TextLoc;
 
     const FILE_WITH_ERROR: &str = "corrupted_file.txt";
     const ERROR_LINE: usize = 666;

@@ -1,4 +1,4 @@
-use crate::config::textloc::TextLoc;
+use crate::aui::diagnostic::textlocalisation::{CursorPos, TextLocalisation, TextSpan};
 
 use super::*;
 use std::path::PathBuf;
@@ -16,12 +16,15 @@ fn paths(v: &[&str]) -> Vec<PathBuf> {
 }
 
 fn to_token(v: &str) -> TokenInfo {
-    let start_pos = TextLoc::from((FILENAME, 5));
-    let end_pos = start_pos.clone_with_line_offset_col(0, v.len());
+    let pos = TextSpan::new(
+        FILENAME,
+        CursorPos::new(1, 5),
+        CursorPos::new(1, 5 + v.len()),
+    );
+
     TokenInfo {
         token: v.to_owned(),
-        start_pos,
-        end_pos,
+        pos,
     }
 }
 
@@ -30,13 +33,15 @@ fn to_tokens(values: &[&str]) -> Vec<TokenInfo> {
     values
         .iter()
         .map(|v| {
-            let start_pos = TextLoc::from((FILENAME, last_col + 5));
-            let end_pos = start_pos.clone_with_line_offset_col(0, v.len());
-            last_col = end_pos.column();
+            let pos = TextSpan::new(
+                FILENAME,
+                CursorPos::new(1, last_col + 5),
+                CursorPos::new(1, last_col + 5 + v.len()),
+            );
+            last_col = pos.end_column();
             TokenInfo {
                 token: (*v).to_owned(),
-                start_pos,
-                end_pos,
+                pos,
             }
         })
         .collect()
@@ -122,7 +127,7 @@ fn test_error_message_contains_input() {
 #[test]
 fn test_string_unquoted() {
     assert_eq!(
-        parse_single_value_2(&to_token("hello"), &DicoType::String).unwrap(),
+        parse_single_value(&to_token("hello"), &DicoType::String).unwrap(),
         ConfigValue::String("hello".into())
     );
 }
@@ -130,7 +135,7 @@ fn test_string_unquoted() {
 #[test]
 fn test_string_quoted() {
     assert_eq!(
-        parse_single_value_2(&to_token("'hello world'"), &DicoType::String).unwrap(),
+        parse_single_value(&to_token("'hello world'"), &DicoType::String).unwrap(),
         ConfigValue::String("hello world".into())
     );
 }
@@ -138,7 +143,7 @@ fn test_string_quoted() {
 #[test]
 fn test_string_empty() {
     assert_eq!(
-        parse_single_value_2(&to_token(""), &DicoType::String).unwrap(),
+        parse_single_value(&to_token(""), &DicoType::String).unwrap(),
         ConfigValue::String("".into())
     );
 }
@@ -146,7 +151,7 @@ fn test_string_empty() {
 #[test]
 fn test_string_empty_quoted() {
     assert_eq!(
-        parse_single_value_2(&to_token("''"), &DicoType::String).unwrap(),
+        parse_single_value(&to_token("''"), &DicoType::String).unwrap(),
         ConfigValue::String("".into())
     );
 }
@@ -155,7 +160,7 @@ fn test_string_empty_quoted() {
 fn test_string_escaped_single_quote() {
     // '' inside quotes should be unescaped to '
     assert_eq!(
-        parse_single_value_2(&to_token("'it''s fine'"), &DicoType::String).unwrap(),
+        parse_single_value(&to_token("'it''s fine'"), &DicoType::String).unwrap(),
         ConfigValue::String("it's fine".into())
     );
 }
@@ -166,7 +171,7 @@ fn test_string_escaped_single_quote() {
 #[test]
 fn test_integer_positive() {
     assert_eq!(
-        parse_single_value_2(&to_token("42"), &DicoType::Integer).unwrap(),
+        parse_single_value(&to_token("42"), &DicoType::Integer).unwrap(),
         ConfigValue::Integer(42)
     );
 }
@@ -174,7 +179,7 @@ fn test_integer_positive() {
 #[test]
 fn test_integer_negative() {
     assert_eq!(
-        parse_single_value_2(&to_token("-7"), &DicoType::Integer).unwrap(),
+        parse_single_value(&to_token("-7"), &DicoType::Integer).unwrap(),
         ConfigValue::Integer(-7)
     );
 }
@@ -182,7 +187,7 @@ fn test_integer_negative() {
 #[test]
 fn test_integer_zero() {
     assert_eq!(
-        parse_single_value_2(&to_token("0"), &DicoType::Integer).unwrap(),
+        parse_single_value(&to_token("0"), &DicoType::Integer).unwrap(),
         ConfigValue::Integer(0)
     );
 }
@@ -191,26 +196,26 @@ fn test_integer_zero() {
 fn test_integer_max() {
     let raw = i64::MAX.to_string();
     assert_eq!(
-        parse_single_value_2(&to_token(&raw), &DicoType::Integer).unwrap(),
+        parse_single_value(&to_token(&raw), &DicoType::Integer).unwrap(),
         ConfigValue::Integer(i64::MAX)
     );
 }
 
 #[test]
 fn test_integer_invalid_float() {
-    assert!(parse_single_value_2(&to_token("3.14"), &DicoType::Integer).is_err());
+    assert!(parse_single_value(&to_token("3.14"), &DicoType::Integer).is_err());
 }
 
 #[test]
 fn test_integer_invalid_word() {
     let token = to_token("notanumber");
-    let (err_token, _msg) = parse_single_value_2(&token, &DicoType::Integer).unwrap_err();
+    let (err_token, _msg) = parse_single_value(&token, &DicoType::Integer).unwrap_err();
     assert_eq!(err_token.token, "notanumber");
 }
 
 #[test]
 fn test_integer_invalid_empty() {
-    assert!(parse_single_value_2(&to_token(""), &DicoType::Integer).is_err());
+    assert!(parse_single_value(&to_token(""), &DicoType::Integer).is_err());
 }
 
 // DicoType::Real
@@ -220,7 +225,7 @@ fn test_integer_invalid_empty() {
 #[allow(clippy::approx_constant)]
 fn test_real_decimal() {
     assert_eq!(
-        parse_single_value_2(&to_token("3.14"), &DicoType::Real).unwrap(),
+        parse_single_value(&to_token("3.14"), &DicoType::Real).unwrap(),
         ConfigValue::Float(3.14)
     );
 }
@@ -228,7 +233,7 @@ fn test_real_decimal() {
 #[test]
 fn test_real_whole_number() {
     assert_eq!(
-        parse_single_value_2(&to_token("42"), &DicoType::Real).unwrap(),
+        parse_single_value(&to_token("42"), &DicoType::Real).unwrap(),
         ConfigValue::Float(42.0)
     );
 }
@@ -237,7 +242,7 @@ fn test_real_whole_number() {
 #[allow(clippy::approx_constant)]
 fn test_real_negative() {
     assert_eq!(
-        parse_single_value_2(&to_token("-2.718"), &DicoType::Real).unwrap(),
+        parse_single_value(&to_token("-2.718"), &DicoType::Real).unwrap(),
         ConfigValue::Float(-2.718)
     );
 }
@@ -245,7 +250,7 @@ fn test_real_negative() {
 #[test]
 fn test_real_scientific_notation() {
     assert_eq!(
-        parse_single_value_2(&to_token("1.5e3"), &DicoType::Real).unwrap(),
+        parse_single_value(&to_token("1.5e3"), &DicoType::Real).unwrap(),
         ConfigValue::Float(1500.0)
     );
 }
@@ -253,13 +258,13 @@ fn test_real_scientific_notation() {
 #[test]
 fn test_real_invalid_word() {
     let token = to_token("notafloat");
-    let (err_token, _msg) = parse_single_value_2(&token, &DicoType::Real).unwrap_err();
+    let (err_token, _msg) = parse_single_value(&token, &DicoType::Real).unwrap_err();
     assert_eq!(err_token.token, "notafloat");
 }
 
 #[test]
 fn test_real_invalid_empty() {
-    assert!(parse_single_value_2(&to_token(""), &DicoType::Real).is_err());
+    assert!(parse_single_value(&to_token(""), &DicoType::Real).is_err());
 }
 
 // DicoType::Logical
@@ -269,7 +274,7 @@ fn test_real_invalid_empty() {
 fn test_logical_true_variants() {
     for val in &["true", "yes", "1", "on", "vrai", "oui", "TRUE", "OUI"] {
         assert_eq!(
-            parse_single_value_2(&to_token(val), &DicoType::Logical).unwrap(),
+            parse_single_value(&to_token(val), &DicoType::Logical).unwrap(),
             ConfigValue::Boolean(true),
             "expected true for '{}'",
             val
@@ -281,7 +286,7 @@ fn test_logical_true_variants() {
 fn test_logical_false_variants() {
     for val in &["false", "no", "0", "off", "faux", "non", "FALSE", "NON"] {
         assert_eq!(
-            parse_single_value_2(&to_token(val), &DicoType::Logical).unwrap(),
+            parse_single_value(&to_token(val), &DicoType::Logical).unwrap(),
             ConfigValue::Boolean(false),
             "expected false for '{}'",
             val
@@ -292,7 +297,7 @@ fn test_logical_false_variants() {
 #[test]
 fn test_logical_invalid() {
     let token = to_token("maybe");
-    let (err_token, _msg) = parse_single_value_2(&token, &DicoType::Logical).unwrap_err();
+    let (err_token, _msg) = parse_single_value(&token, &DicoType::Logical).unwrap_err();
     assert_eq!(err_token.token, "maybe");
 }
 
@@ -302,7 +307,7 @@ fn test_logical_invalid() {
 #[test]
 fn test_string_returns_string_variant() {
     assert!(matches!(
-        parse_single_value_2(&to_token("x"), &DicoType::String).unwrap(),
+        parse_single_value(&to_token("x"), &DicoType::String).unwrap(),
         ConfigValue::String(_)
     ));
 }
@@ -310,7 +315,7 @@ fn test_string_returns_string_variant() {
 #[test]
 fn test_integer_returns_integer_variant() {
     assert!(matches!(
-        parse_single_value_2(&to_token("1"), &DicoType::Integer).unwrap(),
+        parse_single_value(&to_token("1"), &DicoType::Integer).unwrap(),
         ConfigValue::Integer(_)
     ));
 }
@@ -318,7 +323,7 @@ fn test_integer_returns_integer_variant() {
 #[test]
 fn test_real_returns_float_variant() {
     assert!(matches!(
-        parse_single_value_2(&to_token("1.0"), &DicoType::Real).unwrap(),
+        parse_single_value(&to_token("1.0"), &DicoType::Real).unwrap(),
         ConfigValue::Float(_)
     ));
 }
@@ -326,7 +331,7 @@ fn test_real_returns_float_variant() {
 #[test]
 fn test_logical_returns_boolean_variant() {
     assert!(matches!(
-        parse_single_value_2(&to_token("true"), &DicoType::Logical).unwrap(),
+        parse_single_value(&to_token("true"), &DicoType::Logical).unwrap(),
         ConfigValue::Boolean(_)
     ));
 }

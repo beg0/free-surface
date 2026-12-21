@@ -33,8 +33,8 @@ use fluent_message::FluentMessage;
 use std::iter::Iterator;
 
 use crate::aui::diagnostic::collector::Diagnostics;
+use crate::aui::diagnostic::textlocalisation::{CursorPos, TextLoc, TextSpan};
 
-use super::super::textloc::TextLoc;
 use super::locatedchars;
 use super::unquote_single;
 
@@ -85,9 +85,6 @@ pub enum DamoclesCommandStatus {
     Exit,
 }
 
-/// Line & Column position
-type LineCol = (usize, usize);
-
 /// States of the tokenizer in the parse_fields state machine
 #[derive(PartialEq)]
 enum TokenizerState {
@@ -100,9 +97,9 @@ enum TokenizerState {
 
 struct DamoclesParseContext<'a, T: DamoclesParser + ?Sized> {
     quit: bool,
-    token_start_pos: LineCol,
+    token_start_pos: CursorPos,
     token_start_offset: usize,
-    last_non_whitespace_pos: LineCol,
+    last_non_whitespace_pos: CursorPos,
     last_non_whitespace_offset: usize,
     field_parser: &'a mut T,
 }
@@ -111,9 +108,9 @@ impl<'a, T: DamoclesParser> DamoclesParseContext<'a, T> {
     pub fn new(field_parser: &'a mut T) -> Self {
         Self {
             quit: false,
-            token_start_pos: (0, 0),
+            token_start_pos: CursorPos::default(),
             token_start_offset: 0,
-            last_non_whitespace_pos: (0, 0),
+            last_non_whitespace_pos: CursorPos::default(),
             last_non_whitespace_offset: 0,
             field_parser,
         }
@@ -123,13 +120,14 @@ impl<'a, T: DamoclesParser> DamoclesParseContext<'a, T> {
         let raw_val = &input[self.token_start_offset..self.last_non_whitespace_offset];
         let ret = Some(TokenInfo {
             token: unquote_single(raw_val),
-            start_pos: self.field_parser.loc(self.token_start_pos),
-            end_pos: self.field_parser.loc(self.last_non_whitespace_pos),
+            pos: self
+                .field_parser
+                .span(self.token_start_pos, self.last_non_whitespace_pos),
         });
         self.token_start_offset = 0;
-        self.token_start_pos = (0, 0);
+        self.token_start_pos = CursorPos::default();
         self.last_non_whitespace_offset = 0;
-        self.last_non_whitespace_pos = (0, 0);
+        self.last_non_whitespace_pos = CursorPos::default();
         ret
     }
 
@@ -345,7 +343,7 @@ impl<'a, T: DamoclesParser> DamoclesParseContext<'a, T> {
                         self.field_parser
                             .diag()
                             .error(e)
-                            .with_textloc(unwrapped_token.start_pos.clone());
+                            .with_textloc(unwrapped_token.pos.to_textloc());
                     }
                 }
                 token = None;
@@ -360,7 +358,7 @@ impl<'a, T: DamoclesParser> DamoclesParseContext<'a, T> {
             // list separator). Thus the list of value is finished and we can process them.
             if key.is_some()
                 && (values.len() == expected_value_cnt)
-                && is_valid_pos(&self.token_start_pos)
+                && self.token_start_pos.is_valid_pos()
             {
                 let unwrapped_key = key.unwrap();
                 let kpi = KeywordParseInfo {
@@ -413,7 +411,7 @@ impl<'a, T: DamoclesParser> DamoclesParseContext<'a, T> {
                     self.field_parser
                         .diag()
                         .error(e)
-                        .with_textloc(unwrapped_token.start_pos.clone());
+                        .with_textloc(unwrapped_token.pos.to_textloc());
                 }
             }
             //token = None;
@@ -433,17 +431,12 @@ impl<'a, T: DamoclesParser> DamoclesParseContext<'a, T> {
                 self.field_parser
                     .diag()
                     .error(e)
-                    .with_textloc(unwrapped_key.start_pos);
+                    .with_textspan(unwrapped_key.pos);
             }
         } else {
             // Nothing to proceed.
         }
     }
-}
-
-/// Check if a LineCol is valid
-fn is_valid_pos(v: &LineCol) -> bool {
-    v.0 > 0 && v.1 > 0
 }
 
 pub trait DamoclesParser {
@@ -457,7 +450,10 @@ pub trait DamoclesParser {
     fn diag(&mut self) -> &mut Diagnostics;
 
     /// Compute TextLoc from a {line, col} pair
-    fn loc(&self, pos: (usize, usize)) -> TextLoc;
+    fn loc(&self, pos: CursorPos) -> TextLoc;
+
+    /// Compute TextSpan from a {line, col} pair
+    fn span(&self, start: CursorPos, end: CursorPos) -> TextSpan;
 
     /// Parse "key = value" pairs from a block, handling multiline values.
     /// A new key starts when a line matches "IDENTIFIER = ...".

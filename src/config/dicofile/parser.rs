@@ -1,17 +1,18 @@
 //! # Parser of textual telemac dico files
 use num_traits::int::PrimInt;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::str::FromStr;
+use std::sync::Arc;
 
-use super::super::configvalue::{parse_single_value_2, parse_value_2, ConfigValue, DicoType};
+use super::super::configvalue::{parse_single_value, parse_value, ConfigValue, DicoType};
 use super::super::parse_helpers::unquote_single;
 use super::super::parse_helpers::{
     DamoclesCommandStatus, DamoclesError, DamoclesParser, KeywordParseInfo, TokenInfo,
 };
-use super::super::textloc::TextLoc;
 use crate::aui::diagnostic::collector::Diagnostics;
+use crate::aui::diagnostic::textlocalisation::{CursorPos, TextLoc, TextLocalisation, TextSpan};
 
 use super::dicokeyword::{ChoiceOptionHelp, DicoKeyword, GuiControl, KeywordTextDescription};
 use super::{normalize_keyword_name, Dico, DicoInner, LOCALES};
@@ -49,7 +50,7 @@ pub enum DicoParseError {
     },
     // DuplicatedKey {
     //     field: String,
-    //     block_pos: TextLoc,
+    //     block_span: TextSpan,
     // },
 
     // InconsistentDefaultValues {
@@ -75,25 +76,27 @@ pub enum DicoParseError {
 
 /// Parse a Telemac dico file
 pub fn parse_file<P: AsRef<Path>>(filename: P) -> Result<Dico, Diagnostics> {
-    let file_pos = TextLoc::from((&filename, 0));
+    let file_pos = TextLoc::from(filename.as_ref());
 
     let content = std::fs::read_to_string(&filename).map_err(|error| {
         Diagnostics::from_single_error(DicoParseError::ReadFileFailure { error }, file_pos.clone())
     })?;
 
-    parse_dico_with_textloc(&content, file_pos)
+    parse_dico_with_textloc(&content, Arc::new(filename.as_ref().to_path_buf()))
 }
 
 /// Parse a Telemac dico from a buffer
 pub fn parse(input: &str) -> Result<Dico, Diagnostics> {
-    parse_dico_with_textloc(input, TextLoc::default())
+    let filename: Arc<PathBuf> = Arc::default();
+    parse_dico_with_textloc(input, filename)
 }
 
-fn parse_dico_with_textloc(input: &str, file_pos: TextLoc) -> Result<Dico, Diagnostics> {
+fn parse_dico_with_textloc(input: &str, filename: Arc<PathBuf>) -> Result<Dico, Diagnostics> {
+    let block_span = TextSpan::new(filename.clone(), CursorPos::default(), CursorPos::default());
     let mut parser = DicoFieldParser {
         fields: HashMap::new(),
-        block_pos: file_pos.clone(),
-        file_pos,
+        block_span,
+        filename,
         diag: Diagnostics::default(),
         keywords: Vec::new(),
     };
@@ -111,7 +114,7 @@ fn parse_dico_with_textloc(input: &str, file_pos: TextLoc) -> Result<Dico, Diagn
 /// Parse a single keyword block into key->raw_value pairs, then build a DicoKeyword.
 fn parse_block(
     fields: &HashMap<String, KeywordParseInfo>,
-    block_pos: &TextLoc,
+    block_span: &TextSpan,
     diag: &mut Diagnostics,
 ) -> Option<DicoKeyword> {
     let mut text_desc: HashMap<String, KeywordTextDescription> = HashMap::new();
@@ -128,16 +131,16 @@ fn parse_block(
         let parse_infos = &kpi.values;
         if parse_infos.len() != expected_count {
             let pos = if parse_infos.len() >= 2 {
-                parse_infos[1].start_pos.clone()
+                parse_infos[1].pos.clone()
             } else {
-                block_pos.clone()
+                block_span.clone()
             };
             diag.error(DicoParseError::TooManyValues {
                 field: key.to_string(),
                 expected_count,
                 got_count: parse_infos.len(),
             })
-            .with_textloc(pos);
+            .with_textspan(pos);
 
             None
         } else {
@@ -150,9 +153,9 @@ fn parse_block(
         let parse_infos = &kpi.values;
         if parse_infos.is_empty() {
             let pos = if parse_infos.len() >= 2 {
-                parse_infos[1].start_pos.clone()
+                parse_infos[1].pos.clone()
             } else {
-                block_pos.clone()
+                block_span.clone()
             };
 
             diag.error(DicoParseError::NotEnoughValues {
@@ -160,7 +163,7 @@ fn parse_block(
                 expected_count: 1,
                 got_count: parse_infos.len(),
             })
-            .with_textloc(pos);
+            .with_textloc(pos.to_textloc());
 
             None
         } else {
@@ -181,7 +184,7 @@ fn parse_block(
             Some(token_info) => token_info.token.clone(),
             None => {
                 diag.error(DicoParseError::MissingField { field: key })
-                    .with_textloc(block_pos.clone());
+                    .with_textspan(block_span.clone());
                 String::new()
             }
         }
@@ -198,7 +201,7 @@ fn parse_block(
                     field: "TYPE".into(),
                     reason: format!("unknown type '{}'", other),
                 })
-                .with_textloc(desc.start_pos.clone());
+                .with_textspan(desc.pos.clone());
                 None
             }
         })
@@ -206,15 +209,14 @@ fn parse_block(
 
     let default_taille = TokenInfo {
         token: String::from("1"),
-        start_pos: block_pos.clone(),
-        end_pos: block_pos.clone(),
+        pos: block_span.clone(),
     };
 
     let taille: u32 = parse_integer_field(
         "TAILLE",
         get_one("TAILLE", diag).or(Some(&default_taille)),
         diag,
-        block_pos,
+        block_span,
     );
 
     let french_names = ("NOM", "AIDE", "DEFAUT", "CHOIX", "RUBRIQUE");
@@ -228,7 +230,7 @@ fn parse_block(
 
         let default_val: Option<ConfigValue> = kpi_defaults.and_then(|kpi| {
             let values = kpi.fixed_list_values(&type_, nargs);
-            match parse_value_2(&values, &type_, nargs) {
+            match parse_value(&values, &type_, nargs) {
                 Ok(res) => Some(res),
                 Err(errors) => {
                     for (entry, reason) in errors {
@@ -237,7 +239,7 @@ fn parse_block(
                             value: entry.token.clone(),
                             reason,
                         })
-                        .with_textloc(entry.start_pos.clone());
+                        .with_textspan(entry.pos.clone());
                     }
                     None
                 }
@@ -261,7 +263,7 @@ fn parse_block(
         for entry in choices_text_with_loc {
             let (option_token, help_text) = parse_choice_help(entry);
 
-            match parse_single_value_2(&option_token, &type_) {
+            match parse_single_value(&option_token, &type_) {
                 Ok(option) => {
                     choices_values.push(option.clone());
                     choices_help.push(ChoiceOptionHelp {
@@ -275,7 +277,7 @@ fn parse_block(
                         option: entry.token.clone(),
                         reason,
                     })
-                    .with_textloc(entry.start_pos.clone());
+                    .with_textspan(entry.pos.clone());
                 }
             };
         }
@@ -307,7 +309,7 @@ fn parse_block(
                     field: "APPARENCE".into(),
                     reason: format!("unknown apparence '{}'", other),
                 })
-                .with_textloc(token_info.start_pos.clone());
+                .with_textspan(token_info.pos.clone());
                 None
             }
         });
@@ -316,7 +318,7 @@ fn parse_block(
     //     "INDEX",
     //     get_one("INDEX", diag),
     //     diag,
-    //     block_pos,
+    //     block_span,
     // );
 
     let submit = get_val_one("SUBMIT", diag)
@@ -324,7 +326,7 @@ fn parse_block(
         .unwrap_or_default();
 
     let niveau: i32 = get_one("NIVEAU", diag)
-        .map(|token_info| parse_integer_field("NIVEAU", Some(token_info), diag, block_pos))
+        .map(|token_info| parse_integer_field("NIVEAU", Some(token_info), diag, block_span))
         .unwrap_or(1);
 
     let controle =
@@ -340,7 +342,9 @@ fn parse_block(
         Ok(_) => {}
         Err((cnt1, cnt2)) => {
             diag.error(DicoParseError::InconsistentChoiceOption { cnt1, cnt2 })
-                .with_textloc(block_pos.clone());
+                // TODO: don't put the full block here as guilty. Instead add 2
+                // 'hint' pointing to the declaration of both CHOIX & CHOIX1
+                .with_textspan(block_span.clone());
         }
     }
 
@@ -372,12 +376,15 @@ fn parse_block(
 }
 
 struct DicoFieldParser {
-    file_pos: TextLoc,
+    /// Filename of the dico (if any)
+    /// Kept as a Arc<PathBuf> thus it is the same references for all
+    /// the diagnostics
+    filename: Arc<PathBuf>,
 
-    // Fields of the current block
+    /// Fields of the current block
     fields: HashMap<String, KeywordParseInfo>,
-    // Start postion of the current block
-    block_pos: TextLoc,
+    /// Start postion of the current block
+    block_span: TextSpan,
 
     /// All errors encountered during processing
     pub diag: Diagnostics,
@@ -432,8 +439,8 @@ impl DamoclesParser for DicoFieldParser {
             "STO" => {
                 self.diag
                     .error(DamoclesError::StopCommand { cmd: cmd.token })
-                    .with_textloc(cmd.start_pos);
-                return None;
+                    .with_textspan(cmd.pos);
+                exit_code = DamoclesCommandStatus::Exit
             }
             "FIN" => {
                 exit_code = DamoclesCommandStatus::Exit;
@@ -444,7 +451,7 @@ impl DamoclesParser for DicoFieldParser {
             _ => {
                 self.diag
                     .error(DamoclesError::UnknownCommand { cmd: cmd.token })
-                    .with_textloc(cmd.start_pos);
+                    .with_textspan(cmd.pos);
                 return None;
             }
         };
@@ -452,17 +459,22 @@ impl DamoclesParser for DicoFieldParser {
         Some(exit_code)
     }
 
-    fn loc(&self, pos: (usize, usize)) -> TextLoc {
-        // pos is 1-based, but here we want an offset, so something which is 0-based
-        self.file_pos.clone_with_line_offset_col(pos.0, pos.1)
+    fn loc(&self, pos: CursorPos) -> TextLoc {
+        TextLoc::new(&self.filename, pos)
+    }
+
+    fn span(&self, start: CursorPos, end: CursorPos) -> TextSpan {
+        TextSpan::new(&self.filename, start, end)
     }
 
     fn new_field(&mut self, kpi: KeywordParseInfo) {
         let key_upper = normalize_keyword_name(kpi.keyname());
         if VALID_DICO_KEYS.contains(&key_upper.as_str()) {
             if self.fields.is_empty() {
-                self.block_pos = kpi.key.start_pos.clone();
+                self.block_span = kpi.key.pos.clone();
             }
+
+            let kpi_end_pos = kpi.values.last().unwrap().pos.end();
 
             let new_block = match self.fields.entry(key_upper.clone()) {
                 std::collections::hash_map::Entry::Occupied(mut entry) => {
@@ -470,9 +482,9 @@ impl DamoclesParser for DicoFieldParser {
 
                     if NEW_BLOCK_KEY.contains(&entry.key().as_str()) {
                         let mut new_fields = HashMap::new();
-                        let block_pos = kpi.key.start_pos.clone();
+                        let block_span = kpi.key.pos.clone();
                         new_fields.insert(entry.key().clone(), kpi);
-                        Some((new_fields, block_pos))
+                        Some((new_fields, block_span))
                     } else {
                         // FIXME: It looks like a good idea to warm the user if a dico contains a duplicated key.
                         // However, it appears that telemac dico (such as telemac3d.dico or khione.dico) contain
@@ -480,7 +492,7 @@ impl DamoclesParser for DicoFieldParser {
                         // telemac
                         // diag.warn(&DicoParseError::DuplicatedKey {
                         //     field: kpi.key.token.clone(),
-                        //     block_pos: self.block_pos.clone(),
+                        //     block_span: self.block_span.clone(),
                         // }, kpi.key.start_pos.clone());
                         entry.insert(kpi);
                         None
@@ -492,26 +504,32 @@ impl DamoclesParser for DicoFieldParser {
                 }
             };
 
-            if let Some((new_fields, block_pos)) = new_block {
+            if let Some((new_fields, block_span)) = new_block {
                 self.process_block();
 
                 // Start the new block
                 self.fields = new_fields;
-                self.block_pos = block_pos;
+                self.block_span = block_span;
+            } else {
+                // If it's not a new block, extend the TextSpan of the block up to the last value
+                // of the new entry
+                let start_pos = self.block_span.start_pos();
+                self.block_span =
+                    TextSpan::new(self.block_span.filename_arc(), start_pos, kpi_end_pos);
             }
         } else {
             self.diag
                 .error(DicoParseError::UnknownField {
                     field: kpi.key.token.to_string(),
                 })
-                .with_textloc(kpi.key.start_pos.clone());
+                .with_textspan(kpi.key.pos.clone());
         }
     }
 }
 
 impl DicoFieldParser {
     fn process_block(&mut self) {
-        if let Some(keyword) = parse_block(&self.fields, &self.block_pos, &mut self.diag) {
+        if let Some(keyword) = parse_block(&self.fields, &self.block_span, &mut self.diag) {
             self.keywords.push(Rc::new(keyword));
         }
     }
@@ -547,7 +565,7 @@ fn parse_integer_field<T: PrimInt + Default + FromStr>(
     name: &'static str,
     description: Option<&TokenInfo>,
     diag: &mut Diagnostics,
-    block_pos: &TextLoc,
+    block_span: &TextSpan,
 ) -> T
 where
     <T as FromStr>::Err: std::fmt::Display,
@@ -558,12 +576,12 @@ where
                 field: name.into(),
                 reason: format!("'{}' is not a valid integer: {:#}", desc.token, e),
             })
-            .with_textloc(desc.start_pos.clone());
+            .with_textspan(desc.pos.clone());
             T::default()
         }),
         None => {
             diag.error(DicoParseError::MissingField { field: name })
-                .with_textloc(block_pos.clone());
+                .with_textspan(block_span.clone());
             T::default()
         }
     }
@@ -580,7 +598,7 @@ fn parse_controle(min: &TokenInfo, max: &TokenInfo, diag: &mut Diagnostics) -> O
                 field: "CONTROLE".to_owned(),
                 reason: format!("Invalid min value '{}': {}", min.token, min_err),
             })
-            .with_textloc(min.start_pos.clone());
+            .with_textspan(min.pos.clone());
             None
         }
         (_, Err(max_err)) => {
@@ -588,7 +606,7 @@ fn parse_controle(min: &TokenInfo, max: &TokenInfo, diag: &mut Diagnostics) -> O
                 field: "CONTROLE".to_owned(),
                 reason: format!("Invalid max value '{}': {}", max.token, max_err),
             })
-            .with_textloc(max.start_pos.clone());
+            .with_textspan(max.pos.clone());
             None
         }
     }
@@ -626,23 +644,22 @@ fn parse_choice_help(option_and_help: TokenInfo) -> (TokenInfo, String) {
     if let Some(eq_pos) = text.find([':', '=']) {
         let non_whitespace = |c: char| !c.is_whitespace();
         let untrimmed_value = &text[..eq_pos];
-        let first_non_whitespace = untrimmed_value.find(non_whitespace).unwrap_or(0);
+        let first_non_whitespace = untrimmed_value
+            .find(non_whitespace)
+            .map(|byte_idx| untrimmed_value[..byte_idx].chars().count())
+            .unwrap_or(0);
 
         // Compute new token for the name
         // Assume it starts and end at the same line.
         let new_value = untrimmed_value.trim().to_owned();
-        let new_start_pos = option_and_help.start_pos.clone_with_line_offset_col(
-            0,
-            option_and_help.start_pos.column() + first_non_whitespace,
+        let new_pos = option_and_help.pos.clone_with_range(
+            option_and_help.pos.column() + first_non_whitespace,
+            option_and_help.pos.column() + first_non_whitespace + new_value.chars().count() - 1,
         );
-        let new_end_pos = option_and_help
-            .start_pos
-            .clone_with_line_offset_col(0, option_and_help.start_pos.column() + new_value.len());
 
         let option_token = TokenInfo {
             token: new_value,
-            start_pos: new_start_pos,
-            end_pos: new_end_pos,
+            pos: new_pos,
         };
         //TODO: often this text is double-quoted. Need to unquote it.
         let help_text = text[eq_pos + 1..].trim().to_owned();
@@ -676,17 +693,24 @@ where
 mod tests {
     use super::*;
 
+    fn filename_arc() -> Arc<PathBuf> {
+        Arc::new(PathBuf::from("h2g2.txt"))
+    }
+
     #[test]
     fn parse_choice_help_single_option() {
         let option_and_help = TokenInfo {
             token: "42".to_owned(),
-            start_pos: TextLoc::default(),
-            end_pos: TextLoc::default(),
+            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 1), CursorPos::new(1, 2)),
         };
 
         let (ti, help) = parse_choice_help(option_and_help);
 
         assert_eq!(ti.token.as_str(), "42");
+        assert_eq!(
+            ti.pos,
+            TextSpan::new(filename_arc(), CursorPos::new(1, 1), CursorPos::new(1, 2))
+        );
         assert!(help.is_empty());
     }
 
@@ -694,27 +718,33 @@ mod tests {
     fn parse_choice_help_equal_sign() {
         let option_and_help = TokenInfo {
             token: "  42 = \"answer to universe, life and everything\"".to_owned(),
-            start_pos: TextLoc::default(),
-            end_pos: TextLoc::default(),
+            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 1), CursorPos::new(1, 57)),
         };
 
         let (ti, help) = parse_choice_help(option_and_help);
 
         assert_eq!(ti.token.as_str(), "42");
+        assert_eq!(
+            ti.pos,
+            TextSpan::new(filename_arc(), CursorPos::new(1, 3), CursorPos::new(1, 4))
+        );
         assert_eq!(help, "\"answer to universe, life and everything\"");
     }
 
     #[test]
-    fn parse_choice_help_semicolumn_sign() {
+    fn parse_choice_help_semicolumn_sign_and_nbsp() {
         let option_and_help = TokenInfo {
-            token: "  42 : \"answer to universe, life and everything\"".to_owned(),
-            start_pos: TextLoc::default(),
-            end_pos: TextLoc::default(),
+            token: "  \u{00A0}42 : \"answer to universe, life and everything\"".to_owned(),
+            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 1), CursorPos::new(1, 57)),
         };
 
         let (ti, help) = parse_choice_help(option_and_help);
 
         assert_eq!(ti.token.as_str(), "42");
+        assert_eq!(
+            ti.pos,
+            TextSpan::new(filename_arc(), CursorPos::new(1, 4), CursorPos::new(1, 5))
+        );
         assert_eq!(help, "\"answer to universe, life and everything\"");
     }
 }

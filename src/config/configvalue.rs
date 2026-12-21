@@ -36,7 +36,7 @@ impl ToFluentValue for DicoType {
         fluent_i18n::FluentValue::String(t!(self.msg_id()).into())
     }
 }
-pub fn parse_value_2<'a>(
+pub fn parse_value<'a>(
     values: &'a Vec<TokenInfo>,
     kind: &DicoType,
     nargs: usize,
@@ -45,13 +45,13 @@ pub fn parse_value_2<'a>(
     // consider it's a scalar if and only if dico says so (indeed `nargs` came from the dico)
     // and the value to parse too
     if nargs == 1 && values.len() == 1 {
-        parse_single_value_2(&values[0], kind).map_err(|e| vec![e])
+        parse_single_value(&values[0], kind).map_err(|e| vec![e])
     } else {
         parse_collection_values_2(values, kind)
     }
 }
 
-pub fn parse_single_value_2<'a>(
+pub fn parse_single_value<'a>(
     value: &'a TokenInfo,
     kind: &DicoType,
 ) -> Result<ConfigValue, (&'a TokenInfo, String)> {

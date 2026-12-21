@@ -1,10 +1,11 @@
 //! # Parsing error collection
 //!
+use std::path::PathBuf;
 
 use fluent_message::FluentMessage;
 use std::fmt;
 
-use crate::config::textloc::TextLoc;
+use crate::aui::diagnostic::textlocalisation::{TextLoc, TextSpan};
 
 /// Diagnostic severity
 #[derive(Clone, PartialEq, Debug)]
@@ -27,6 +28,7 @@ pub enum Severity {
 #[derive(Debug, Clone, PartialEq)]
 pub enum DiagnosticLocation {
     TextLoc(TextLoc),
+    TextSpan(TextSpan),
     Filename(String),
     None,
 }
@@ -35,9 +37,34 @@ impl fmt::Display for DiagnosticLocation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             DiagnosticLocation::TextLoc(loc) => loc.fmt(f),
+            DiagnosticLocation::TextSpan(span) => span.fmt(f),
             DiagnosticLocation::Filename(filename) => filename.fmt(f),
             DiagnosticLocation::None => write!(f, ""),
         }
+    }
+}
+
+impl From<TextLoc> for DiagnosticLocation {
+    fn from(value: TextLoc) -> Self {
+        DiagnosticLocation::TextLoc(value)
+    }
+}
+
+impl From<TextSpan> for DiagnosticLocation {
+    fn from(value: TextSpan) -> Self {
+        DiagnosticLocation::TextSpan(value)
+    }
+}
+
+impl From<String> for DiagnosticLocation {
+    fn from(value: String) -> Self {
+        DiagnosticLocation::Filename(value)
+    }
+}
+
+impl From<PathBuf> for DiagnosticLocation {
+    fn from(value: PathBuf) -> Self {
+        DiagnosticLocation::Filename(value.to_string_lossy().into())
     }
 }
 
@@ -66,6 +93,14 @@ impl Diagnostic {
     /// - `loc`: location in the document where the diagnostic is.
     pub fn with_textloc(&mut self, loc: TextLoc) -> &mut Self {
         self.loc = DiagnosticLocation::TextLoc(loc);
+        self
+    }
+
+    /// Add [TextSpan] info to a diagnostic
+    /// # Parameters
+    /// - `span`: location in the document where the diagnostic is.
+    pub fn with_textspan(&mut self, span: TextSpan) -> &mut Self {
+        self.loc = DiagnosticLocation::TextSpan(span);
         self
     }
 
@@ -162,7 +197,7 @@ impl Diagnostics {
     ///
     /// # Examples
     /// ```
-    /// use free_surface::config::textloc::TextLoc;
+    /// use free_surface::aui::diagnostic::textlocalisation::TextLoc;
     /// use free_surface::aui::diagnostic::collector::Diagnostics;
     /// use fluent_message::FluentMessage;
     ///
@@ -211,10 +246,14 @@ impl Diagnostics {
     /// [`error`](Self::error) on it once; convenient for building an
     /// early-return diagnostics value from a single failure.
     #[must_use]
-    pub fn from_single_error(message: impl FluentMessage, loc: TextLoc) -> Self {
-        let mut diag = Self::default();
-        diag.error(message).with_textloc(loc);
-        diag
+    pub fn from_single_error(
+        message: impl FluentMessage,
+        loc: impl Into<DiagnosticLocation>,
+    ) -> Self {
+        let mut diagnostics = Self::default();
+        let diag = diagnostics.error(message);
+        diag.loc = loc.into();
+        diagnostics
     }
 }
 

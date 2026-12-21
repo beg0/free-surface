@@ -36,6 +36,9 @@ impl<W: Write> DiagnosticsRenderer for JsonDiagnosticsRenderer<W> {
                     DiagnosticLocation::TextLoc(loc) => {
                         locations.push(serde_json::to_value(loc)?);
                     }
+                    DiagnosticLocation::TextSpan(span) => {
+                        locations.push(serde_json::to_value(span)?);
+                    }
                     DiagnosticLocation::Filename(filename) => {
                         locations.push(serde_json::json!({
                             "filename": filename
@@ -77,7 +80,7 @@ impl<W: Write> JsonDiagnosticsRenderer<W> {
 mod tests {
     use super::*;
     use crate::aui::diagnostic::collector::Diagnostics;
-    use crate::config::textloc::TextLoc;
+    use crate::aui::diagnostic::textlocalisation::{TextLoc, TextLocalisation};
     use serde_json::json;
 
     const FILE_WITH_ERROR: &str = "corrupted_file.txt";

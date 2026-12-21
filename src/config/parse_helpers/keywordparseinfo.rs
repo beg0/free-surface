@@ -1,13 +1,12 @@
 //! # Keyword content and location
+use crate::aui::diagnostic::textlocalisation::TextSpan;
 use crate::config::configvalue::DicoType;
-use crate::config::textloc::TextLoc;
 
 /// A token in a config file, with it's location
 #[derive(Debug, Clone, PartialEq)]
 pub struct TokenInfo {
     pub token: String,
-    pub start_pos: TextLoc,
-    pub end_pos: TextLoc,
+    pub pos: TextSpan,
 }
 
 /// A keyword in a config file, a.k.a a { key, value(s) } pair
@@ -22,8 +21,7 @@ pub struct KeywordParseInfo {
 fn fork_token_info(ti: &TokenInfo, new_text: &str) -> TokenInfo {
     TokenInfo {
         token: new_text.to_owned(),
-        start_pos: ti.start_pos.clone(),
-        end_pos: ti.end_pos.clone(),
+        pos: ti.pos.clone(),
     }
 }
 
