@@ -1,7 +1,7 @@
-/// # Error reporting mechanism
-///
-/// This module offers a way to create a reporting function for [Diagnostics]
-///
+//! # Error reporting mechanism
+//!
+//! This module offers a way to create a reporting function for [Diagnostics].
+//!
 use anstream::stream::{AsLockedWrite, RawStream};
 use clap::ColorChoice;
 
@@ -12,6 +12,7 @@ use crate::aui::helpers::color_choice_to_stream;
 mod json;
 mod terminal;
 
+/// Trait to abstract rendering of [Diagnostics]
 pub trait DiagnosticsRenderer {
     /// Display [Diagnostics] to outside world
     fn render(&mut self, diagnostics: &Diagnostics) -> Result<(), std::io::Error>;
