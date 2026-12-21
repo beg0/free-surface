@@ -644,7 +644,10 @@ fn parse_choice_help(option_and_help: TokenInfo) -> (TokenInfo, String) {
     if let Some(eq_pos) = text.find([':', '=']) {
         let non_whitespace = |c: char| !c.is_whitespace();
         let untrimmed_value = &text[..eq_pos];
-        let first_non_whitespace = untrimmed_value.find(non_whitespace).unwrap_or(0);
+        let first_non_whitespace = untrimmed_value
+            .find(non_whitespace)
+            .map(|byte_idx| untrimmed_value[..byte_idx].chars().count())
+            .unwrap_or(0);
 
         // Compute new token for the name
         // Assume it starts and end at the same line.
@@ -715,25 +718,33 @@ mod tests {
     fn parse_choice_help_equal_sign() {
         let option_and_help = TokenInfo {
             token: "  42 = \"answer to universe, life and everything\"".to_owned(),
-            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 0), CursorPos::new(1, 0)),
+            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 1), CursorPos::new(1, 57)),
         };
 
         let (ti, help) = parse_choice_help(option_and_help);
 
         assert_eq!(ti.token.as_str(), "42");
+        assert_eq!(
+            ti.pos,
+            TextSpan::new(filename_arc(), CursorPos::new(1, 3), CursorPos::new(1, 4))
+        );
         assert_eq!(help, "\"answer to universe, life and everything\"");
     }
 
     #[test]
-    fn parse_choice_help_semicolumn_sign() {
+    fn parse_choice_help_semicolumn_sign_and_nbsp() {
         let option_and_help = TokenInfo {
-            token: "  42 : \"answer to universe, life and everything\"".to_owned(),
-            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 0), CursorPos::new(1, 0)),
+            token: "  \u{00A0}42 : \"answer to universe, life and everything\"".to_owned(),
+            pos: TextSpan::new(filename_arc(), CursorPos::new(1, 1), CursorPos::new(1, 57)),
         };
 
         let (ti, help) = parse_choice_help(option_and_help);
 
         assert_eq!(ti.token.as_str(), "42");
+        assert_eq!(
+            ti.pos,
+            TextSpan::new(filename_arc(), CursorPos::new(1, 4), CursorPos::new(1, 5))
+        );
         assert_eq!(help, "\"answer to universe, life and everything\"");
     }
 }
