@@ -53,7 +53,7 @@ fn parse_from_file() {
             color: 1,
         },
         BoundaryCondition {
-            h_boundary_type: BoundaryType::Output,
+            h_boundary_type: BoundaryType::Free,
             u_boundary_type: BoundaryType::Input,
             v_boundary_type: BoundaryType::Input,
             h_prescription: 2.0,
