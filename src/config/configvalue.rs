@@ -372,6 +372,84 @@ impl TryFrom<&ConfigValue> for serde_json::Value {
     }
 }
 
+pub enum ConfigImportErrors {
+    UnsupportedTypeConversion { expected: String },
+    UnsupportedValue { value: ConfigValue },
+    MissingValue { key: String },
+}
+
+impl TryFrom<&ConfigValue> for bool {
+    type Error = ConfigImportErrors;
+    fn try_from(value: &ConfigValue) -> Result<Self, Self::Error> {
+        match value {
+            ConfigValue::String(val) => {
+                bool::from_str(val.as_str()).map_err(|_e| ConfigImportErrors::UnsupportedValue {
+                    value: value.clone(),
+                })
+            }
+            ConfigValue::Path(val) => Ok(val.exists()),
+            ConfigValue::Boolean(val) => Ok(*val),
+            ConfigValue::Integer(val) => Ok(*val != 0),
+            ConfigValue::Float(val) => Ok(*val != 0.0),
+            _ => Err(ConfigImportErrors::UnsupportedTypeConversion {
+                expected: "bool".into(),
+            }),
+        }
+    }
+}
+
+impl TryFrom<&ConfigValue> for String {
+    type Error = ConfigImportErrors;
+    fn try_from(value: &ConfigValue) -> Result<Self, Self::Error> {
+        match value {
+            ConfigValue::String(val) => Ok(val.clone()),
+            ConfigValue::Path(val) => Ok(val.to_string_lossy().into()),
+            _ => Err(ConfigImportErrors::UnsupportedTypeConversion {
+                expected: "String".into(),
+            }),
+        }
+    }
+}
+
+impl TryFrom<&ConfigValue> for i64 {
+    type Error = ConfigImportErrors;
+    fn try_from(value: &ConfigValue) -> Result<Self, Self::Error> {
+        match value {
+            ConfigValue::String(val) => {
+                i64::from_str(val.as_str()).map_err(|_e| ConfigImportErrors::UnsupportedValue {
+                    value: value.clone(),
+                })
+            }
+            ConfigValue::Boolean(val) => Ok(if *val { 1 } else { 0 }),
+            ConfigValue::Integer(val) => Ok(*val),
+            // ConfigValue::Float(val) => i64::try_from(*val).map_err(|_e| ConfigImportErrors::UnsupportedValue {
+            //     value: value.clone(),
+            // }),
+            _ => Err(ConfigImportErrors::UnsupportedTypeConversion {
+                expected: "i64".into(),
+            }),
+        }
+    }
+}
+
+impl TryFrom<&ConfigValue> for f64 {
+    type Error = ConfigImportErrors;
+    fn try_from(value: &ConfigValue) -> Result<Self, Self::Error> {
+        match value {
+            ConfigValue::String(val) => {
+                f64::from_str(val.as_str()).map_err(|_e| ConfigImportErrors::UnsupportedValue {
+                    value: value.clone(),
+                })
+            }
+            ConfigValue::Integer(val) => Ok(*val as f64),
+            ConfigValue::Float(val) => Ok(*val),
+            _ => Err(ConfigImportErrors::UnsupportedTypeConversion {
+                expected: "f64".into(),
+            }),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;
 
