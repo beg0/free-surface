@@ -323,6 +323,35 @@ impl ToFluentValue for ConfigValue {
         fluent_i18n::FluentValue::String(self.to_string().into())
     }
 }
+impl From<String> for ConfigValue {
+    fn from(v: String) -> Self {
+        ConfigValue::String(v)
+    }
+}
+
+impl From<std::path::PathBuf> for ConfigValue {
+    fn from(v: std::path::PathBuf) -> Self {
+        ConfigValue::Path(v)
+    }
+}
+
+impl From<bool> for ConfigValue {
+    fn from(v: bool) -> Self {
+        ConfigValue::Boolean(v)
+    }
+}
+
+impl From<i64> for ConfigValue {
+    fn from(v: i64) -> Self {
+        ConfigValue::Integer(v)
+    }
+}
+
+impl From<f64> for ConfigValue {
+    fn from(v: f64) -> Self {
+        ConfigValue::Float(v)
+    }
+}
 
 impl From<Vec<String>> for ConfigValue {
     fn from(v: Vec<String>) -> Self {
