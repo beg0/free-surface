@@ -541,6 +541,7 @@ dependencies = [
  "fluent-templates",
  "fs4",
  "glob",
+ "heck",
  "indoc",
  "num-traits",
  "predicates",
